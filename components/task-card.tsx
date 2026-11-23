@@ -16,6 +16,8 @@ type Props = {
   actionTitle?: string;
   onAction?: () => void;
   actionLoading?: boolean;
+  /** Без рамки и тени — для отображения внутри шторки */
+  flat?: boolean;
 };
 
 export function formatDistance(m?: number) {
@@ -34,9 +36,11 @@ export function TaskCard({
   actionTitle,
   onAction,
   actionLoading,
+  flat,
 }: Props) {
+  const Wrapper = flat ? View : Card;
   return (
-    <Card>
+    <Wrapper>
       <View style={styles.header}>
         <Text style={typography.label}>Видеозадание</Text>
         <Text style={styles.price}>+{price} монет</Text>
@@ -66,7 +70,7 @@ export function TaskCard({
       {actionTitle && (
         <Button title={actionTitle} onPress={onAction} loading={actionLoading} style={styles.action} />
       )}
-    </Card>
+    </Wrapper>
   );
 }
 

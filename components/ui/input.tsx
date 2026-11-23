@@ -1,19 +1,22 @@
-import { useState } from 'react';
+import { ComponentType, useState } from 'react';
 import { StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
 import { colors, radius, spacing } from '../../constants/theme';
 
 type Props = TextInputProps & {
   label?: string;
   error?: string;
+  /** Компонент поля (например BottomSheetTextInput внутри шторки) */
+  as?: ComponentType<TextInputProps>;
 };
 
-export function Input({ label, error, style, multiline, onFocus, onBlur, ...rest }: Props) {
+export function Input({ label, error, style, multiline, onFocus, onBlur, as, ...rest }: Props) {
   const [focused, setFocused] = useState(false);
+  const Field = as ?? TextInput;
 
   return (
     <View style={styles.wrapper}>
       {label && <Text style={styles.label}>{label}</Text>}
-      <TextInput
+      <Field
         placeholderTextColor={colors.textMuted}
         multiline={multiline}
         onFocus={(e) => {
