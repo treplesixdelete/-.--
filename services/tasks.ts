@@ -1,6 +1,7 @@
 import {
   collection,
   doc,
+  getDoc,
   onSnapshot,
   query,
   runTransaction,
@@ -112,6 +113,93 @@ export async function cancelTask(uid: string, taskId: string) {
       taskId,
       type: 'refund',
       amount: task.price,
+      createdAt: serverTimestamp(),
+    });
+  });
+}
+
+// ---------------- Выполнение задания ----------------
+
+/** Минимальная и максимальная длительность видео, секунды */
+export const MIN_VIDEO_SEC = 30;
+export const MAX_VIDEO_SEC = 60;
+
+export async function getTask(taskId: string): Promise<Task | null> {
+  const snap = await getDoc(doc(db, 'tasks', taskId));
+  return snap.exists() ? ({ id: snap.id, ...snap.data() } as Task) : null;
+}
+
+/** Исполнитель берёт задание: active → in_progress. Одновременно его может взять только один. */
+export async function takeTask(uid: string, taskId: string) {
+  const taskRef = doc(db, 'tasks', taskId);
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(taskRef);
+    if (!snap.exists()) throw new Error('Задание не найдено');
+    const task = snap.data() as Task;
+    if (task.authorId === uid) throw new Error('Нельзя выполнить своё задание');
+    if (task.status === 'in_progress' && task.executorId === uid) return; // уже взято мной
+    if (task.status !== 'active') throw new Error('Задание уже взял другой исполнитель');
+
+    tx.update(taskRef, { status: 'in_progress', executorId: uid, takenAt: serverTimestamp() });
+  });
+}
+
+/** Исполнитель отказывается: задание снова становится доступным всем */
+export async function abandonTask(uid: string, taskId: string) {
+  const taskRef = doc(db, 'tasks', taskId);
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(taskRef);
+    const task = snap.data() as Task | undefined;
+    if (!task || task.executorId !== uid || task.status !== 'in_progress') {
+      throw new Error('Отказаться можно только от взятого вами задания');
+    }
+    tx.update(taskRef, { status: 'active', executorId: null, takenAt: null });
+  });
+}
+
+export type SubmissionInput = {
+  videoUrl: string;
+  thumbnailUrl: string;
+  publicId: string;
+  duration: number;
+  /** Где реально было снято видео */
+  latitude: number;
+  longitude: number;
+  /** Расстояние от точки съёмки до точки задания, м */
+  distance: number;
+};
+
+/**
+ * Сдача видео: создаём submission, задание → review, заказчику — уведомление.
+ */
+export async function submitVideo(uid: string, taskId: string, input: SubmissionInput) {
+  const taskRef = doc(db, 'tasks', taskId);
+  const submissionRef = doc(collection(db, 'submissions'));
+  const notificationRef = doc(collection(db, 'notifications'));
+
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(taskRef);
+    if (!snap.exists()) throw new Error('Задание не найдено');
+    const task = snap.data() as Task;
+    if (task.executorId !== uid || task.status !== 'in_progress') {
+      throw new Error('Задание больше не закреплено за вами');
+    }
+
+    tx.set(submissionRef, {
+      ...input,
+      taskId,
+      executorId: uid,
+      authorId: task.authorId,
+      status: 'pending',
+      createdAt: serverTimestamp(),
+    });
+    tx.update(taskRef, { status: 'review', submissionId: submissionRef.id });
+    tx.set(notificationRef, {
+      userId: task.authorId,
+      type: 'video_submitted',
+      taskId,
+      text: `Исполнитель загрузил видео по заданию «${task.title}»`,
+      read: false,
       createdAt: serverTimestamp(),
     });
   });

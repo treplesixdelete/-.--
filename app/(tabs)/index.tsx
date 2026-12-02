@@ -13,12 +13,14 @@ import { Input } from '../../components/ui/input';
 import { colors, radius, shadow, spacing, typography } from '../../constants/theme';
 import { useAuth } from '../../hooks/use-auth';
 import {
+  abandonTask,
   cancelTask,
   createTask,
   MIN_PRICE,
   RADIUS_OPTIONS,
   STATUS_INFO,
   subscribeTasks,
+  takeTask,
   Task,
 } from '../../services/tasks';
 import { distanceInMeters, LatLng } from '../../utils/geo';
@@ -176,13 +178,76 @@ export default function MapScreen() {
     ]);
   };
 
-  // Выполнение — проверка радиуса и камера будут на этапе 4
-  const handleTakeTask = (t: Task) => {
+  // Проверяем свежую геопозицию: исполнитель должен быть в радиусе задания
+  const checkInRadius = async (t: Task): Promise<boolean> => {
+    let here = location;
+    try {
+      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      here = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
+      setLocation(here);
+    } catch {
+      // если не удалось — используем последнюю известную точку
+    }
+    if (!here) {
+      Alert.alert('Нет геолокации', 'Включите геолокацию, чтобы выполнять задания');
+      return false;
+    }
+    const dist = distanceInMeters(here, t);
+    if (dist > t.radius) {
+      Alert.alert(
+        'Подойдите ближе к точке задания',
+        `Вы в ${Math.round(dist)} м от точки. Снимать можно в радиусе ${t.radius} м — осталось ${Math.ceil(dist - t.radius)} м.`
+      );
+      return false;
+    }
+    return true;
+  };
+
+  const openCamera = (t: Task) => {
     infoSheetRef.current?.close();
-    router.push({
-      pathname: '/(tabs)/camera',
-      params: { lat: String(t.latitude), lng: String(t.longitude), taskId: t.id },
-    });
+    router.push({ pathname: '/record', params: { taskId: t.id } });
+  };
+
+  const handleTakeTask = async (t: Task) => {
+    if (!uid) return;
+    setBusy(true);
+    try {
+      if (!(await checkInRadius(t))) return;
+      await takeTask(uid, t.id);
+      openCamera(t);
+    } catch (err: any) {
+      Alert.alert('Не удалось взять задание', err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleContinueTask = async (t: Task) => {
+    setBusy(true);
+    try {
+      if (await checkInRadius(t)) openCamera(t);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAbandonTask = (t: Task) => {
+    Alert.alert('Отказаться от задания?', 'Оно снова станет доступно другим исполнителям.', [
+      { text: 'Нет', style: 'cancel' },
+      {
+        text: 'Отказаться',
+        style: 'destructive',
+        onPress: async () => {
+          if (!uid) return;
+          try {
+            await abandonTask(uid, t.id);
+            infoSheetRef.current?.close();
+          } catch (err: any) {
+            Alert.alert('Ошибка', err.message);
+          }
+        },
+      },
+    ]);
   };
 
   const centerOnMe = () => {
@@ -190,15 +255,23 @@ export default function MapScreen() {
     mapRef.current?.animateToRegion({ ...location, latitudeDelta: 0.01, longitudeDelta: 0.01 }, 400);
   };
 
-  // Кнопка в карточке задания зависит от того, чьё оно и в каком статусе
-  const taskAction = (t: Task) => {
+  type Action = { title: string; onPress: () => void; variant?: 'primary' | 'danger' | 'ghost' };
+
+  // Кнопки в карточке задания зависят от того, чьё оно и в каком статусе
+  const taskActions = (t: Task): Action[] => {
     if (t.authorId === uid) {
       return t.status === 'active'
-        ? { title: 'Отменить задание', onPress: () => handleCancelTask(t), variant: 'danger' as const }
-        : null;
+        ? [{ title: 'Отменить задание', onPress: () => handleCancelTask(t), variant: 'danger' }]
+        : [];
     }
-    if (t.status === 'active') return { title: 'Взять задание', onPress: () => handleTakeTask(t) };
-    return null;
+    if (t.status === 'active') return [{ title: 'Взять задание', onPress: () => handleTakeTask(t) }];
+    if (t.status === 'in_progress' && t.executorId === uid) {
+      return [
+        { title: 'Снять видео', onPress: () => handleContinueTask(t) },
+        { title: 'Отказаться', onPress: () => handleAbandonTask(t), variant: 'ghost' },
+      ];
+    }
+    return [];
   };
 
   if (!locationReady) {
@@ -211,7 +284,7 @@ export default function MapScreen() {
   }
 
   const start = location ?? DEFAULT_LOCATION;
-  const action = selectedTask ? taskAction(selectedTask) : null;
+  const actions = selectedTask ? taskActions(selectedTask) : [];
 
   return (
     <View style={styles.container}>
@@ -312,15 +385,25 @@ export default function MapScreen() {
                   <Text style={typography.bodySecondary}>Это ваше задание</Text>
                 </View>
               )}
-              {action && (
-                <Button
-                  title={action.title}
-                  variant={action.variant ?? 'primary'}
-                  onPress={action.onPress}
-                  loading={busy}
-                  style={{ marginTop: spacing.lg }}
-                />
+              {selectedTask.status === 'review' && (
+                <View style={styles.metaRow}>
+                  <Ionicons name="hourglass-outline" size={16} color={colors.textMuted} />
+                  <Text style={typography.bodySecondary}>
+                    {selectedTask.authorId === uid ? 'Видео загружено, ждёт вашей проверки' : 'Видео на проверке у заказчика'}
+                  </Text>
+                </View>
               )}
+              {actions.map((a, i) => (
+                <Button
+                  key={a.title}
+                  title={a.title}
+                  variant={a.variant ?? 'primary'}
+                  onPress={a.onPress}
+                  loading={busy && i === 0}
+                  disabled={busy}
+                  style={{ marginTop: i === 0 ? spacing.lg : spacing.sm }}
+                />
+              ))}
             </>
           )}
         </BottomSheetView>

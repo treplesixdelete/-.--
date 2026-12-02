@@ -37,7 +37,6 @@ export default function TabsLayout() {
       />
 
       {/* Скрытые экраны */}
-      <Tabs.Screen name="camera" options={{ href: null, tabBarStyle: { display: 'none' } }} />
       {/* ЧС — не входит в MVP */}
       <Tabs.Screen name="emergency" options={{ href: null }} />
       <Tabs.Screen name="explore" options={{ href: null }} />
