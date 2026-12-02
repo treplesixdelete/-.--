@@ -264,7 +264,7 @@ export default function MapScreen() {
       <SafeAreaView edges={['top']} style={styles.topBar} pointerEvents="box-none">
         <View style={styles.chip}>
           <Ionicons name="videocam-outline" size={16} color={colors.textSecondary} />
-          <Text style={styles.chipText}>Заданий: {nearbyCount}</Text>
+          <Text style={styles.chipText}>Доступно: {nearbyCount}</Text>
         </View>
         <Pressable style={styles.chip} onPress={() => router.navigate('/(tabs)/profile')}>
           <Ionicons name="wallet-outline" size={16} color={colors.primary} />
