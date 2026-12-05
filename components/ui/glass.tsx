@@ -101,29 +101,36 @@ export function GlassIconButton({
   icon,
   onPress,
   color = glassTokens.ink,
-  size = 20,
+  size,
+  compact = false,
 }: {
   icon: ComponentProps<typeof Ionicons>['name'];
   onPress: () => void;
   color?: string;
   size?: number;
+  compact?: boolean;
 }) {
+  const iconSize = size ?? (compact ? 17 : 20);
   return (
     <Pressable
       onPress={onPress}
       hitSlop={8}
-      style={({ pressed }) => [styles.iconBtn, pressed && styles.iconBtnPressed]}
+      style={({ pressed }) => [
+        styles.iconBtn,
+        compact && styles.iconBtnCompact,
+        pressed && styles.iconBtnPressed,
+      ]}
     >
-      <Ionicons name={icon} size={size} color={color} />
+      <Ionicons name={icon} size={iconSize} color={color} />
     </Pressable>
   );
 }
 
 /** Миниатюрный тёмный счётчик */
-export function CountPill({ value }: { value: number }) {
+export function CountPill({ value, compact = false }: { value: number; compact?: boolean }) {
   return (
-    <View style={styles.countPill}>
-      <Text style={styles.countPillText}>{value}</Text>
+    <View style={[styles.countPill, compact && styles.countPillCompact]}>
+      <Text style={[styles.countPillText, compact && styles.countPillTextCompact]}>{value}</Text>
     </View>
   );
 }
@@ -137,12 +144,20 @@ const statusPalette: Record<StatusTone, { bg: string; dot: string; text: string 
 };
 
 /** Полупрозрачная пилюля статуса с цветной точкой */
-export function StatusPill({ text, tone = 'neutral' }: { text: string; tone?: StatusTone }) {
+export function StatusPill({
+  text,
+  tone = 'neutral',
+  compact = false,
+}: {
+  text: string;
+  tone?: StatusTone;
+  compact?: boolean;
+}) {
   const palette = statusPalette[tone];
   return (
-    <View style={[styles.statusPill, { backgroundColor: palette.bg }]}>
-      <View style={[styles.statusDot, { backgroundColor: palette.dot }]} />
-      <Text style={[styles.statusText, { color: palette.text }]}>{text}</Text>
+    <View style={[styles.statusPill, compact && styles.statusPillCompact, { backgroundColor: palette.bg }]}>
+      <View style={[styles.statusDot, compact && styles.statusDotCompact, { backgroundColor: palette.dot }]} />
+      <Text style={[styles.statusText, compact && styles.statusTextCompact, { color: palette.text }]}>{text}</Text>
     </View>
   );
 }
@@ -352,6 +367,11 @@ const styles = StyleSheet.create({
       { offsetX: 0, offsetY: 6, blurRadius: 16, color: 'rgba(17, 19, 21, 0.08)' },
     ],
   },
+  iconBtnCompact: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+  },
   iconBtnPressed: {
     transform: [{ scale: 0.94 }],
     opacity: 0.85,
@@ -366,11 +386,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  countPillCompact: {
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 6,
+    borderRadius: 10,
+  },
   countPillText: {
     color: '#fff',
     fontSize: 11,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
+  },
+  countPillTextCompact: {
+    fontSize: 10,
   },
 
   statusPill: {
@@ -381,13 +410,26 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 999,
   },
+  statusPillCompact: {
+    gap: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+  },
   statusDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
   },
+  statusDotCompact: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+  },
   statusText: {
     fontSize: 11.5,
     fontWeight: '600',
+  },
+  statusTextCompact: {
+    fontSize: 10.5,
   },
 });
