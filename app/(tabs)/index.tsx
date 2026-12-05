@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import BottomSheet, { BottomSheetScrollView, BottomSheetTextInput, BottomSheetView } from '@gorhom/bottom-sheet';
 import * as Location from 'expo-location';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import MapView, { Circle, LongPressEvent } from 'react-native-maps';
@@ -98,6 +98,21 @@ export default function MapScreen() {
   };
 
   const distanceTo = (t: Task) => (location ? distanceInMeters(location, t) : undefined);
+
+  // Переход из профиля: /(tabs)?focus=<taskId> — показываем задание на карте
+  const { focus } = useLocalSearchParams<{ focus?: string }>();
+  useEffect(() => {
+    if (!focus) return;
+    const t = tasks.find((x) => x.id === focus);
+    if (!t) return;
+    openTask(t);
+    mapRef.current?.animateToRegion(
+      { latitude: t.latitude, longitude: t.longitude, latitudeDelta: 0.008, longitudeDelta: 0.008 },
+      400
+    );
+    router.setParams({ focus: undefined });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus, tasks]);
 
   // ---- Действия ----
 
