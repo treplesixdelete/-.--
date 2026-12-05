@@ -204,7 +204,14 @@ export default function RecordScreen() {
 
   return (
     <View style={styles.cameraContainer}>
-      <CameraView ref={cameraRef} style={StyleSheet.absoluteFill} mode="video" facing="back" />
+      <CameraView
+        ref={cameraRef}
+        style={StyleSheet.absoluteFill}
+        mode="video"
+        facing="back"
+        videoQuality="720p"
+        animateShutter={false}
+      />
 
       <SafeAreaView style={styles.overlay} pointerEvents="box-none">
         {/* Верх: закрыть + задание */}
