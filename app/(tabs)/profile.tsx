@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { signOut } from 'firebase/auth';
 import { useEffect, useMemo, useState } from 'react';
@@ -19,12 +20,14 @@ import {
   TRANSACTION_LABELS,
 } from '../../services/profile';
 import { STATUS_INFO, Task } from '../../services/tasks';
+import { subscribeMyVideos, VideoPost } from '../../services/videos';
 
-type Tab = 'mine' | 'executing' | 'history';
+type Tab = 'mine' | 'executing' | 'videos' | 'history';
 
 const TABS: { key: Tab; title: string }[] = [
-  { key: 'mine', title: 'Мои задания' },
+  { key: 'mine', title: 'Задания' },
   { key: 'executing', title: 'Выполняю' },
+  { key: 'videos', title: 'Видео' },
   { key: 'history', title: 'Операции' },
 ];
 
@@ -34,6 +37,7 @@ export default function ProfileScreen() {
   const [tab, setTab] = useState<Tab>('mine');
   const [myTasks, setMyTasks] = useState<Task[]>([]);
   const [executing, setExecuting] = useState<Task[]>([]);
+  const [myVideos, setMyVideos] = useState<VideoPost[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
 
   useEffect(() => {
@@ -41,6 +45,7 @@ export default function ProfileScreen() {
     const unsubs = [
       subscribeMyTasks(uid, setMyTasks),
       subscribeExecutingTasks(uid, setExecuting),
+      subscribeMyVideos(uid, setMyVideos),
       subscribeTransactions(uid, setTransactions),
     ];
     return () => unsubs.forEach((u) => u());
@@ -154,6 +159,30 @@ export default function ProfileScreen() {
             executing.map((t) => <TaskRow key={t.id} task={t} onPress={() => openTask(t)} earn />)
           ) : (
             <Empty icon="videocam-outline" text="Здесь появятся задания, которые вы взяли." />
+          ))}
+
+        {tab === 'videos' &&
+          (myVideos.length ? (
+            myVideos.map((v) => (
+              <Pressable key={v.id} onPress={() => router.push({ pathname: '/video', params: { videoId: v.id } })}>
+                {({ pressed }) => (
+                  <Card style={[styles.taskRow, pressed && { opacity: 0.85 }]}>
+                    <Image source={{ uri: v.thumbnailUrl }} style={styles.videoThumb} contentFit="cover" />
+                    <View style={{ flex: 1, gap: 4 }}>
+                      <Text style={typography.h3} numberOfLines={1}>
+                        {v.caption || 'Видео без подписи'}
+                      </Text>
+                      <Text style={typography.caption}>
+                        {v.duration} сек · {formatDate(v.createdAt)}
+                      </Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+                  </Card>
+                )}
+              </Pressable>
+            ))
+          ) : (
+            <Empty icon="videocam-outline" text="Вы ещё не публиковали видео. Нажмите «+» на карте, чтобы снять." />
           ))}
 
         {tab === 'history' &&
@@ -286,6 +315,7 @@ const styles = StyleSheet.create({
   taskRowHighlight: { borderWidth: 1, borderColor: colors.primary },
   taskMeta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   taskPrice: { fontSize: 16, fontWeight: '700', color: colors.text },
+  videoThumb: { width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.surfaceMuted },
 
   txRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
   txBorder: { borderTopWidth: 1, borderTopColor: colors.border },

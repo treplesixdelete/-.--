@@ -33,6 +33,7 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="record" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
         <Stack.Screen name="review" />
+        <Stack.Screen name="video" />
         <Stack.Screen name="notifications" />
       </Stack.Protected>
     </Stack>

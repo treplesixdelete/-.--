@@ -9,8 +9,9 @@ import { colors } from '../constants/theme';
  * mine      — моё задание или взятое мной (белый с оранжевой обводкой)
  * completed — выполненное (тёмный с галочкой)
  * draft     — точка, где сейчас создаётся задание
+ * video     — свободное видео на карте (синий с play)
  */
-export type MarkerVariant = 'active' | 'mine' | 'completed' | 'draft';
+export type MarkerVariant = 'active' | 'mine' | 'completed' | 'draft' | 'video';
 
 type Props = {
   coordinate: { latitude: number; longitude: number };
@@ -41,7 +42,12 @@ export function TaskMarker({ coordinate, variant, selected, onPress }: Props) {
     >
       <View style={[styles.outer, selected && styles.outerSelected]}>
         <View style={[styles.circle, { backgroundColor: v.bg, borderColor: v.border }, selected && styles.selected]}>
-          <Ionicons name={v.icon} size={selected ? 20 : 16} color={v.iconColor} />
+          <Ionicons
+            name={v.icon}
+            size={selected ? 20 : 16}
+            color={v.iconColor}
+            style={variant === 'video' ? { marginLeft: 2 } : undefined}
+          />
         </View>
       </View>
     </Marker>
@@ -53,6 +59,7 @@ const variants = {
   mine: { bg: colors.surface, border: colors.primary, icon: 'videocam', iconColor: colors.primary },
   completed: { bg: colors.neutralDark, border: colors.surface, icon: 'checkmark', iconColor: colors.textOnPrimary },
   draft: { bg: colors.surface, border: colors.primary, icon: 'add', iconColor: colors.primary },
+  video: { bg: colors.info, border: colors.surface, icon: 'play', iconColor: colors.textOnPrimary },
 } as const;
 
 const styles = StyleSheet.create({

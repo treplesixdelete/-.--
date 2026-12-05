@@ -4,20 +4,36 @@ import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
 import { colors, radius, spacing, typography } from '../constants/theme';
 import { useAuth } from '../hooks/use-auth';
 import { uploadVideo } from '../services/cloudinary';
 import { getTask, MAX_VIDEO_SEC, MIN_VIDEO_SEC, submitVideo, Task } from '../services/tasks';
+import { createVideo, MAX_FREE_VIDEO_SEC, MIN_FREE_VIDEO_SEC } from '../services/videos';
 import { distanceInMeters, LatLng } from '../utils/geo';
 
 type Phase = 'camera' | 'recording' | 'preview' | 'uploading' | 'done';
 
 export default function RecordScreen() {
-  const { taskId } = useLocalSearchParams<{ taskId: string }>();
-  const { user } = useAuth();
+  const { taskId, mode } = useLocalSearchParams<{ taskId?: string; mode?: 'task' | 'free' }>();
+  const isFree = mode === 'free';
+  const minSec = isFree ? MIN_FREE_VIDEO_SEC : MIN_VIDEO_SEC;
+  const maxSec = isFree ? MAX_FREE_VIDEO_SEC : MAX_VIDEO_SEC;
+
+  const { user, profile } = useAuth();
   const [camPerm, requestCam] = useCameraPermissions();
   const [micPerm, requestMic] = useMicrophonePermissions();
   const cameraRef = useRef<CameraView>(null);
@@ -27,13 +43,14 @@ export default function RecordScreen() {
   const [seconds, setSeconds] = useState(0);
   const [videoUri, setVideoUri] = useState<string | null>(null);
   const [recordPoint, setRecordPoint] = useState<LatLng | null>(null);
+  const [caption, setCaption] = useState('');
   const [progress, setProgress] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const secondsRef = useRef(0);
 
   useEffect(() => {
-    if (taskId) getTask(taskId).then(setTask);
-  }, [taskId]);
+    if (!isFree && taskId) getTask(taskId).then(setTask);
+  }, [isFree, taskId]);
 
   useEffect(() => () => stopTimer(), []);
 
@@ -45,7 +62,15 @@ export default function RecordScreen() {
   // ---- Запись ----
 
   const startRecording = async () => {
-    if (!cameraRef.current || !task) return;
+    if (!cameraRef.current || (!isFree && !task)) return;
+
+    if (isFree) {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Нет геолокации', 'Разрешите доступ к геолокации, чтобы привязать видео к карте');
+        return;
+      }
+    }
 
     // Повторная проверка геолокации прямо перед съёмкой
     let point: LatLng;
@@ -56,10 +81,13 @@ export default function RecordScreen() {
       Alert.alert('Ошибка', 'Не удалось определить местоположение');
       return;
     }
-    const dist = distanceInMeters(point, task);
-    if (dist > task.radius) {
-      Alert.alert('Подойдите ближе к точке задания', `До зоны съёмки ещё ${Math.ceil(dist - task.radius)} м`);
-      return;
+
+    if (!isFree && task) {
+      const dist = distanceInMeters(point, task);
+      if (dist > task.radius) {
+        Alert.alert('Подойдите ближе к точке задания', `До зоны съёмки ещё ${Math.ceil(dist - task.radius)} м`);
+        return;
+      }
     }
     setRecordPoint(point);
 
@@ -73,14 +101,14 @@ export default function RecordScreen() {
 
     try {
       // Промис завершится после stopRecording() или по достижении maxDuration
-      const result = await cameraRef.current.recordAsync({ maxDuration: MAX_VIDEO_SEC });
+      const result = await cameraRef.current.recordAsync({ maxDuration: maxSec });
       stopTimer();
       if (!result?.uri) {
         setPhase('camera');
         return;
       }
-      if (secondsRef.current < MIN_VIDEO_SEC) {
-        Alert.alert('Слишком короткое видео', `Минимальная длительность — ${MIN_VIDEO_SEC} секунд`);
+      if (secondsRef.current < minSec) {
+        Alert.alert('Слишком короткое видео', `Минимальная длительность — ${minSec} секунд`);
         setPhase('camera');
         return;
       }
@@ -94,7 +122,7 @@ export default function RecordScreen() {
   };
 
   const stopRecording = () => {
-    if (secondsRef.current < MIN_VIDEO_SEC) return; // кнопка неактивна до минимума
+    if (secondsRef.current < minSec) return; // кнопка неактивна до минимума
     cameraRef.current?.stopRecording();
   };
 
@@ -107,18 +135,31 @@ export default function RecordScreen() {
   // ---- Отправка ----
 
   const send = async () => {
-    if (!videoUri || !task || !user || !recordPoint) return;
+    if (!videoUri || !user || !recordPoint) return;
+    if (!isFree && !task) return;
+
     setPhase('uploading');
     setProgress(0);
     try {
       const uploaded = await uploadVideo(videoUri, setProgress);
-      await submitVideo(user.uid, task.id, {
-        ...uploaded,
-        duration: uploaded.duration || secondsRef.current,
-        latitude: recordPoint.latitude,
-        longitude: recordPoint.longitude,
-        distance: Math.round(distanceInMeters(recordPoint, task)),
-      });
+      if (isFree) {
+        const authorName = profile?.name ?? user.email?.split('@')[0] ?? 'Пользователь';
+        await createVideo(user.uid, authorName, {
+          ...uploaded,
+          duration: uploaded.duration || secondsRef.current,
+          caption: caption.trim(),
+          latitude: recordPoint.latitude,
+          longitude: recordPoint.longitude,
+        });
+      } else if (task) {
+        await submitVideo(user.uid, task.id, {
+          ...uploaded,
+          duration: uploaded.duration || secondsRef.current,
+          latitude: recordPoint.latitude,
+          longitude: recordPoint.longitude,
+          distance: Math.round(distanceInMeters(recordPoint, task)),
+        });
+      }
       setPhase('done');
     } catch (e: any) {
       setPhase('preview');
@@ -127,7 +168,7 @@ export default function RecordScreen() {
   };
 
   const close = () => {
-    if (phase === 'recording') return;
+    if (phase === 'recording' || phase === 'uploading') return;
     if (phase === 'preview') {
       Alert.alert('Удалить запись?', 'Видео не будет отправлено.', [
         { text: 'Остаться', style: 'cancel' },
@@ -140,7 +181,7 @@ export default function RecordScreen() {
 
   // ---- Экраны ----
 
-  if (!camPerm || !micPerm || !task) {
+  if (!camPerm || !micPerm || (!isFree && !task)) {
     return (
       <View style={styles.center}>
         <ActivityIndicator color={colors.primary} />
@@ -154,7 +195,9 @@ export default function RecordScreen() {
         <Ionicons name="videocam-outline" size={48} color={colors.primary} />
         <Text style={[typography.h2, { marginTop: spacing.lg, textAlign: 'center' }]}>Нужен доступ к камере</Text>
         <Text style={[typography.bodySecondary, styles.centerText]}>
-          Чтобы выполнить задание, разрешите доступ к камере и микрофону.
+          {isFree
+            ? 'Чтобы снять видео, разрешите доступ к камере и микрофону.'
+            : 'Чтобы выполнить задание, разрешите доступ к камере и микрофону.'}
         </Text>
         <Button
           title="Разрешить"
@@ -175,9 +218,13 @@ export default function RecordScreen() {
         <View style={styles.doneIcon}>
           <Ionicons name="checkmark" size={40} color={colors.success} />
         </View>
-        <Text style={[typography.h2, { marginTop: spacing.lg }]}>Видео отправлено</Text>
+        <Text style={[typography.h2, { marginTop: spacing.lg }]}>
+          {isFree ? 'Видео опубликовано' : 'Видео отправлено'}
+        </Text>
         <Text style={[typography.bodySecondary, styles.centerText]}>
-          Заказчик проверит его. После принятия на ваш баланс поступит {task.price} монет.
+          {isFree
+            ? 'Оно появилось на карте и доступно другим пользователям.'
+            : `Заказчик проверит его. После принятия на ваш баланс поступит ${task?.price ?? 0} монет.`}
         </Text>
         <Button title="Вернуться к карте" onPress={() => router.back()} style={styles.fullWidth} />
       </SafeAreaView>
@@ -188,6 +235,9 @@ export default function RecordScreen() {
     return (
       <Preview
         uri={videoUri}
+        isFree={isFree}
+        caption={caption}
+        onCaptionChange={setCaption}
         uploading={phase === 'uploading'}
         progress={progress}
         seconds={secondsRef.current}
@@ -199,7 +249,7 @@ export default function RecordScreen() {
   }
 
   // Камера
-  const canStop = seconds >= MIN_VIDEO_SEC;
+  const canStop = seconds >= minSec;
   const recording = phase === 'recording';
 
   return (
@@ -214,14 +264,14 @@ export default function RecordScreen() {
       />
 
       <SafeAreaView style={styles.overlay} pointerEvents="box-none">
-        {/* Верх: закрыть + задание */}
+        {/* Верх: закрыть + заголовок */}
         <View style={styles.topRow}>
           <Pressable onPress={close} style={[styles.roundBtn, recording && { opacity: 0.4 }]} hitSlop={8}>
             <Ionicons name="close" size={24} color="#fff" />
           </Pressable>
           <View style={styles.taskPill}>
             <Text style={styles.taskPillText} numberOfLines={1}>
-              {task.title}
+              {isFree ? 'Свободное видео' : task?.title}
             </Text>
           </View>
         </View>
@@ -232,16 +282,16 @@ export default function RecordScreen() {
             <View style={styles.timer}>
               <View style={styles.recDot} />
               <Text style={styles.timerText}>
-                {format(seconds)} / {format(MAX_VIDEO_SEC)}
+                {format(seconds)} / {format(maxSec)}
               </Text>
             </View>
           ) : (
             <Text style={styles.hintText}>
-              Видео {MIN_VIDEO_SEC}–{MAX_VIDEO_SEC} секунд
+              Видео {minSec}–{maxSec} секунд
             </Text>
           )}
           {recording && !canStop && (
-            <Text style={styles.hintText}>Остановить можно через {MIN_VIDEO_SEC - seconds} сек</Text>
+            <Text style={styles.hintText}>Остановить можно через {minSec - seconds} сек</Text>
           )}
         </View>
 
@@ -261,6 +311,9 @@ export default function RecordScreen() {
 
 function Preview({
   uri,
+  isFree,
+  caption,
+  onCaptionChange,
   uploading,
   progress,
   seconds,
@@ -269,6 +322,9 @@ function Preview({
   onClose,
 }: {
   uri: string;
+  isFree: boolean;
+  caption: string;
+  onCaptionChange: (v: string) => void;
   uploading: boolean;
   progress: number;
   seconds: number;
@@ -289,35 +345,57 @@ function Preview({
     <View style={styles.cameraContainer}>
       <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} />
 
-      <SafeAreaView style={styles.overlay} pointerEvents="box-none">
-        <View style={styles.topRow}>
-          {!uploading && (
-            <Pressable onPress={onClose} style={styles.roundBtn} hitSlop={8}>
-              <Ionicons name="close" size={24} color="#fff" />
-            </Pressable>
-          )}
-          <View style={styles.taskPill}>
-            <Text style={styles.taskPillText}>Предпросмотр · {format(seconds)}</Text>
-          </View>
-        </View>
-
-        <View style={styles.previewPanel}>
-          {uploading ? (
-            <>
-              <Text style={typography.h3}>Загрузка видео… {Math.round(progress * 100)}%</Text>
-              <View style={styles.progressTrack}>
-                <View style={[styles.progressFill, { width: `${Math.round(progress * 100)}%` }]} />
-              </View>
-              <Text style={[typography.caption, { marginTop: spacing.sm }]}>Не закрывайте приложение</Text>
-            </>
-          ) : (
-            <View style={styles.previewButtons}>
-              <Button title="Переснять" variant="secondary" icon="refresh" onPress={onRetake} style={{ flex: 1 }} />
-              <Button title="Отправить" icon="send" onPress={onSend} style={{ flex: 1 }} />
+      <KeyboardAvoidingView
+        style={StyleSheet.absoluteFill}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <SafeAreaView style={styles.overlay} pointerEvents="box-none">
+          <View style={styles.topRow}>
+            {!uploading && (
+              <Pressable onPress={onClose} style={styles.roundBtn} hitSlop={8}>
+                <Ionicons name="close" size={24} color="#fff" />
+              </Pressable>
+            )}
+            <View style={styles.taskPill}>
+              <Text style={styles.taskPillText}>Предпросмотр · {format(seconds)}</Text>
             </View>
-          )}
-        </View>
-      </SafeAreaView>
+          </View>
+
+          <Pressable style={{ flex: 1 }} onPress={Keyboard.dismiss} />
+
+          <View style={styles.previewPanel}>
+            {uploading ? (
+              <>
+                <Text style={typography.h3}>Загрузка видео… {Math.round(progress * 100)}%</Text>
+                <View style={styles.progressTrack}>
+                  <View style={[styles.progressFill, { width: `${Math.round(progress * 100)}%` }]} />
+                </View>
+                <Text style={[typography.caption, { marginTop: spacing.sm }]}>Не закрывайте приложение</Text>
+              </>
+            ) : (
+              <>
+                {isFree && (
+                  <Input
+                    placeholder="Подпись (необязательно)"
+                    value={caption}
+                    onChangeText={onCaptionChange}
+                    maxLength={140}
+                  />
+                )}
+                <View style={styles.previewButtons}>
+                  <Button title="Переснять" variant="secondary" icon="refresh" onPress={onRetake} style={{ flex: 1 }} />
+                  <Button
+                    title={isFree ? 'Опубликовать' : 'Отправить'}
+                    icon="send"
+                    onPress={onSend}
+                    style={{ flex: 1 }}
+                  />
+                </View>
+              </>
+            )}
+          </View>
+        </SafeAreaView>
+      </KeyboardAvoidingView>
     </View>
   );
 }

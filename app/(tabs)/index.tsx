@@ -1,18 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
 import BottomSheet, { BottomSheetScrollView, BottomSheetTextInput, BottomSheetView } from '@gorhom/bottom-sheet';
+import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import MapView, { Circle, LongPressEvent } from 'react-native-maps';
+import MapView, { Circle, LongPressEvent, MapPressEvent } from 'react-native-maps';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BellButton } from '../../components/bell-button';
-import { TaskCard } from '../../components/task-card';
+import { formatDistance, TaskCard } from '../../components/task-card';
 import { MarkerVariant, TaskMarker } from '../../components/task-marker';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { colors, radius, shadow, spacing, typography } from '../../constants/theme';
 import { useAuth } from '../../hooks/use-auth';
+import { formatDate } from '../../services/profile';
 import {
   abandonTask,
   cancelTask,
@@ -24,6 +26,7 @@ import {
   takeTask,
   Task,
 } from '../../services/tasks';
+import { subscribeVideos, VideoPost } from '../../services/videos';
 import { distanceInMeters, LatLng } from '../../utils/geo';
 
 // Москва — если геолокация недоступна
@@ -41,13 +44,18 @@ export default function MapScreen() {
   const uid = user?.uid;
   const mapRef = useRef<MapView>(null);
   const infoSheetRef = useRef<BottomSheet>(null);
+  const videoSheetRef = useRef<BottomSheet>(null);
+  const addMenuSheetRef = useRef<BottomSheet>(null);
   const createSheetRef = useRef<BottomSheet>(null);
 
   const [location, setLocation] = useState<LatLng | null>(null);
   const [locationReady, setLocationReady] = useState(false);
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [videos, setVideos] = useState<VideoPost[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedVideoId, setSelectedVideoId] = useState<string | null>(null);
   const [draftPoint, setDraftPoint] = useState<LatLng | null>(null);
+  const [pickingPoint, setPickingPoint] = useState(false);
   const [busy, setBusy] = useState(false);
 
   // Форма создания задания
@@ -79,9 +87,13 @@ export default function MapScreen() {
     return () => sub?.remove();
   }, []);
 
-  // Задания из Firestore в реальном времени
+  // Задания и свободные видео из Firestore в реальном времени
   useEffect(() => {
     return subscribeTasks(setTasks, (e) => console.log('Ошибка загрузки заданий:', e));
+  }, []);
+
+  useEffect(() => {
+    return subscribeVideos(setVideos, (e) => console.log('Ошибка загрузки видео:', e));
   }, []);
 
   // Что показываем: чужие активные + все свои (созданные или взятые мной)
@@ -91,6 +103,7 @@ export default function MapScreen() {
   );
   const nearbyCount = visibleTasks.filter((t) => t.status === 'active' && t.authorId !== uid).length;
   const selectedTask = tasks.find((t) => t.id === selectedId) ?? null;
+  const selectedVideo = videos.find((v) => v.id === selectedVideoId) ?? null;
 
   const variantOf = (t: Task): MarkerVariant => {
     if (t.status === 'completed') return 'completed';
@@ -98,7 +111,7 @@ export default function MapScreen() {
     return 'active';
   };
 
-  const distanceTo = (t: Task) => (location ? distanceInMeters(location, t) : undefined);
+  const distanceTo = (p: LatLng) => (location ? distanceInMeters(location, p) : undefined);
 
   // Переход из профиля: /(tabs)?focus=<taskId> — показываем задание на карте
   const { focus } = useLocalSearchParams<{ focus?: string }>();
@@ -117,19 +130,56 @@ export default function MapScreen() {
 
   // ---- Действия ----
 
-  const openTask = (t: Task) => {
+  const closeAllSheets = () => {
+    infoSheetRef.current?.close();
+    videoSheetRef.current?.close();
+    addMenuSheetRef.current?.close();
     createSheetRef.current?.close();
+  };
+
+  const openTask = (t: Task) => {
+    closeAllSheets();
     setDraftPoint(null);
+    setSelectedVideoId(null);
+    setPickingPoint(false);
     setSelectedId(t.id);
     infoSheetRef.current?.snapToIndex(0);
   };
 
-  const handleLongPress = (e: LongPressEvent) => {
-    infoSheetRef.current?.close();
+  const openVideo = (v: VideoPost) => {
+    closeAllSheets();
+    setDraftPoint(null);
     setSelectedId(null);
+    setPickingPoint(false);
+    setSelectedVideoId(v.id);
+    videoSheetRef.current?.snapToIndex(0);
+  };
+
+  const handleLongPress = (e: LongPressEvent) => {
+    closeAllSheets();
+    setSelectedId(null);
+    setSelectedVideoId(null);
+    setPickingPoint(false);
     setDraftPoint(e.nativeEvent.coordinate);
     setErrors({});
     createSheetRef.current?.snapToIndex(0);
+  };
+
+  const handleMapPress = (e: MapPressEvent) => {
+    if (!pickingPoint || (e.nativeEvent as any).action === 'marker-press') return;
+    setPickingPoint(false);
+    setDraftPoint(e.nativeEvent.coordinate);
+    setErrors({});
+    createSheetRef.current?.snapToIndex(0);
+  };
+
+  const openAddMenu = () => {
+    closeAllSheets();
+    setSelectedId(null);
+    setSelectedVideoId(null);
+    setDraftPoint(null);
+    setPickingPoint(false);
+    addMenuSheetRef.current?.snapToIndex(0);
   };
 
   const resetForm = () => {
@@ -323,6 +373,7 @@ export default function MapScreen() {
         showsMyLocationButton={false}
         showsPointsOfInterests={false}
         toolbarEnabled={false}
+        onPress={handleMapPress}
         onLongPress={handleLongPress}
       >
         {visibleTasks.map((t) => (
@@ -332,6 +383,16 @@ export default function MapScreen() {
             variant={variantOf(t)}
             selected={t.id === selectedId}
             onPress={() => openTask(t)}
+          />
+        ))}
+
+        {videos.map((v) => (
+          <TaskMarker
+            key={`v-${v.id}`}
+            coordinate={v}
+            variant="video"
+            selected={v.id === selectedVideoId}
+            onPress={() => openVideo(v)}
           />
         ))}
 
@@ -374,15 +435,32 @@ export default function MapScreen() {
         </View>
       </SafeAreaView>
 
-      {/* Подсказка и кнопка «моё местоположение» */}
-      {!selectedTask && !draftPoint && (
-        <View style={styles.hint} pointerEvents="none">
-          <Text style={styles.hintText}>Удерживайте палец на карте, чтобы создать задание</Text>
+      {/* Подсказка и правые кнопки */}
+      {pickingPoint ? (
+        <View style={styles.pickingBanner}>
+          <Text style={[styles.hintText, { flex: 1 }]}>Нажмите на карту, чтобы выбрать точку</Text>
+          <Pressable onPress={() => setPickingPoint(false)} hitSlop={8}>
+            <Text style={styles.pickingCancel}>Отмена</Text>
+          </Pressable>
         </View>
+      ) : (
+        !selectedTask &&
+        !selectedVideo &&
+        !draftPoint && (
+          <View style={styles.hint} pointerEvents="none">
+            <Text style={styles.hintText}>Удерживайте карту для задания или нажмите +</Text>
+          </View>
+        )
       )}
-      <Pressable style={styles.fab} onPress={centerOnMe}>
-        <Ionicons name="locate" size={22} color={colors.text} />
-      </Pressable>
+
+      <View style={styles.fabGroup} pointerEvents="box-none">
+        <Pressable style={styles.fab} onPress={centerOnMe}>
+          <Ionicons name="locate" size={22} color={colors.text} />
+        </Pressable>
+        <Pressable style={styles.fabPrimary} onPress={openAddMenu}>
+          <Ionicons name="add" size={26} color="#fff" />
+        </Pressable>
+      </View>
 
       {/* Шторка: просмотр задания */}
       <BottomSheet
@@ -524,6 +602,122 @@ export default function MapScreen() {
           />
         </BottomSheetScrollView>
       </BottomSheet>
+
+      {/* Шторка: превью свободного видео */}
+      <BottomSheet
+        ref={videoSheetRef}
+        index={-1}
+        enablePanDownToClose
+        onClose={() => setSelectedVideoId(null)}
+        backgroundStyle={styles.sheetBg}
+        handleIndicatorStyle={styles.sheetHandle}
+      >
+        <BottomSheetView style={styles.sheetContent}>
+          {selectedVideo && (
+            <>
+              <Pressable
+                style={styles.thumbWrap}
+                onPress={() => {
+                  const id = selectedVideo.id;
+                  videoSheetRef.current?.close();
+                  router.push({ pathname: '/video', params: { videoId: id } });
+                }}
+              >
+                <Image source={{ uri: selectedVideo.thumbnailUrl }} style={styles.videoThumb} contentFit="cover" />
+                <View style={styles.playOverlay}>
+                  <Ionicons name="play" size={26} color="#fff" style={{ marginLeft: 3 }} />
+                </View>
+              </Pressable>
+
+              <View style={[styles.summary, { marginTop: spacing.md, paddingVertical: 0 }]}>
+                <Text style={styles.freeLabel}>Свободное видео</Text>
+                <Text style={typography.caption}>{selectedVideo.duration} сек</Text>
+              </View>
+
+              {!!selectedVideo.caption && (
+                <Text style={[typography.h3, { marginTop: spacing.xs }]} numberOfLines={2}>
+                  {selectedVideo.caption}
+                </Text>
+              )}
+
+              <View style={styles.videoMeta}>
+                <View style={styles.metaInline}>
+                  <Ionicons name="person-outline" size={14} color={colors.textMuted} />
+                  <Text style={typography.caption}>{selectedVideo.authorName}</Text>
+                </View>
+                {location && (
+                  <View style={styles.metaInline}>
+                    <Ionicons name="location-outline" size={14} color={colors.textMuted} />
+                    <Text style={typography.caption}>{formatDistance(distanceTo(selectedVideo))}</Text>
+                  </View>
+                )}
+                <View style={styles.metaInline}>
+                  <Ionicons name="time-outline" size={14} color={colors.textMuted} />
+                  <Text style={typography.caption}>{formatDate(selectedVideo.createdAt)}</Text>
+                </View>
+              </View>
+
+              <Button
+                title="Смотреть видео"
+                icon="play"
+                onPress={() => {
+                  const id = selectedVideo.id;
+                  videoSheetRef.current?.close();
+                  router.push({ pathname: '/video', params: { videoId: id } });
+                }}
+                style={{ marginTop: spacing.lg }}
+              />
+            </>
+          )}
+        </BottomSheetView>
+      </BottomSheet>
+
+      {/* Шторка: меню добавления (+) */}
+      <BottomSheet
+        ref={addMenuSheetRef}
+        index={-1}
+        enablePanDownToClose
+        backgroundStyle={styles.sheetBg}
+        handleIndicatorStyle={styles.sheetHandle}
+      >
+        <BottomSheetView style={styles.sheetContent}>
+          <Text style={[typography.h2, { marginBottom: spacing.lg }]}>Добавить на карту</Text>
+
+          <Pressable
+            style={({ pressed }) => [styles.menuRow, pressed && styles.menuRowPressed]}
+            onPress={() => {
+              addMenuSheetRef.current?.close();
+              router.push({ pathname: '/record', params: { mode: 'free' } });
+            }}
+          >
+            <View style={[styles.menuIcon, { backgroundColor: colors.infoSoft }]}>
+              <Ionicons name="videocam" size={22} color={colors.info} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={typography.h3}>Опубликовать видео</Text>
+              <Text style={typography.bodySecondary}>Снять в текущем месте (15–60 сек)</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+          </Pressable>
+
+          <Pressable
+            style={({ pressed }) => [styles.menuRow, { marginTop: spacing.md }, pressed && styles.menuRowPressed]}
+            onPress={() => {
+              addMenuSheetRef.current?.close();
+              setPickingPoint(true);
+            }}
+          >
+            <View style={[styles.menuIcon, { backgroundColor: colors.primarySoft }]}>
+              <Ionicons name="add-circle" size={22} color={colors.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={typography.h3}>Создать задание</Text>
+              <Text style={typography.bodySecondary}>Заказать видео в точке на карте за монеты</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+          </Pressable>
+        </BottomSheetView>
+      </BottomSheet>
     </View>
   );
 }
@@ -560,21 +754,49 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: spacing.lg,
     left: spacing.lg,
-    right: 76,
+    right: 84,
     backgroundColor: 'rgba(27,29,33,0.85)',
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
     borderRadius: radius.md,
   },
+  pickingBanner: {
+    position: 'absolute',
+    bottom: spacing.lg,
+    left: spacing.lg,
+    right: 84,
+    backgroundColor: colors.neutralDark,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 10,
+    borderRadius: radius.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    ...shadow,
+  },
+  pickingCancel: { color: colors.primary, fontSize: 13, fontWeight: '700' },
   hintText: { color: '#fff', fontSize: 13 },
-  fab: {
+  fabGroup: {
     position: 'absolute',
     right: spacing.lg,
     bottom: spacing.lg,
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  fab: {
     width: 48,
     height: 48,
     borderRadius: 24,
     backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadow,
+  },
+  fabPrimary: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
     ...shadow,
@@ -584,6 +806,42 @@ const styles = StyleSheet.create({
   sheetHandle: { backgroundColor: colors.border, width: 40 },
   sheetContent: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xxl },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
+
+  thumbWrap: { borderRadius: radius.md, overflow: 'hidden', position: 'relative' },
+  videoThumb: { width: '100%', height: 180, borderRadius: radius.md, backgroundColor: colors.surfaceMuted },
+  playOverlay: {
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    width: 52,
+    height: 52,
+    marginTop: -26,
+    marginLeft: -26,
+    borderRadius: 26,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  freeLabel: { fontSize: 13, fontWeight: '600', color: colors.info },
+  videoMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginTop: spacing.sm },
+  metaInline: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.surfaceMuted,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+  },
+  menuRowPressed: { opacity: 0.8 },
+  menuIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 
   fieldLabel: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginBottom: spacing.sm },
   radiusRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.xl },
