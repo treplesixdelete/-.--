@@ -17,8 +17,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../components/ui/button';
+import { formatCoins, GlassBackdrop, GlassCard, glassTokens } from '../components/ui/glass';
 import { Input } from '../components/ui/input';
-import { colors, radius, spacing, typography } from '../constants/theme';
 import { useAuth } from '../hooks/use-auth';
 import { uploadVideo } from '../services/cloudinary';
 import { getTask, MAX_VIDEO_SEC, MIN_VIDEO_SEC, submitVideo, Task } from '../services/tasks';
@@ -184,51 +184,64 @@ export default function RecordScreen() {
 
   if (!camPerm || !micPerm || (!isFree && !task)) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator color={colors.primary} />
+      <View style={styles.stateRoot}>
+        <GlassBackdrop />
+        <GlassCard tone="light" radius={24} style={styles.loaderCard}>
+          <ActivityIndicator color={glassTokens.ink} />
+        </GlassCard>
       </View>
     );
   }
 
   if (!camPerm.granted || !micPerm.granted) {
     return (
-      <SafeAreaView style={styles.permission}>
-        <Ionicons name="videocam-outline" size={48} color={colors.primary} />
-        <Text style={[typography.h2, { marginTop: spacing.lg, textAlign: 'center' }]}>Нужен доступ к камере</Text>
-        <Text style={[typography.bodySecondary, styles.centerText]}>
-          {isFree
-            ? 'Чтобы снять видео, разрешите доступ к камере и микрофону.'
-            : 'Чтобы выполнить задание, разрешите доступ к камере и микрофону.'}
-        </Text>
-        <Button
-          title="Разрешить"
-          onPress={async () => {
-            await requestCam();
-            await requestMic();
-          }}
-          style={styles.fullWidth}
-        />
-        <Button title="Назад" variant="ghost" onPress={() => router.back()} style={styles.fullWidth} />
-      </SafeAreaView>
+      <View style={styles.stateRoot}>
+        <GlassBackdrop />
+        <SafeAreaView style={styles.stateSafe}>
+          <GlassCard tone="light" radius={28} style={styles.stateCard}>
+            <View style={styles.camIconBadge}>
+              <Ionicons name="videocam-outline" size={28} color="#FFFFFF" />
+            </View>
+            <Text style={styles.stateTitle}>Нужен доступ к камере</Text>
+            <Text style={styles.stateText}>
+              {isFree
+                ? 'Чтобы снять видео, разрешите доступ к камере и микрофону.'
+                : 'Чтобы выполнить задание, разрешите доступ к камере и микрофону.'}
+            </Text>
+            <Button
+              title="Разрешить"
+              onPress={async () => {
+                await requestCam();
+                await requestMic();
+              }}
+              style={styles.fullWidth}
+            />
+            <Button title="Назад" variant="ghost" onPress={() => router.back()} style={styles.fullWidth} />
+          </GlassCard>
+        </SafeAreaView>
+      </View>
     );
   }
 
   if (phase === 'done') {
     return (
-      <SafeAreaView style={styles.permission}>
-        <View style={styles.doneIcon}>
-          <Ionicons name="checkmark" size={40} color={colors.success} />
-        </View>
-        <Text style={[typography.h2, { marginTop: spacing.lg }]}>
-          {isFree ? 'Видео опубликовано' : 'Видео отправлено'}
-        </Text>
-        <Text style={[typography.bodySecondary, styles.centerText]}>
-          {isFree
-            ? 'Оно появилось на карте и доступно другим пользователям.'
-            : `Заказчик проверит его. После принятия на ваш баланс поступит ${task?.price ?? 0} монет.`}
-        </Text>
-        <Button title="Вернуться к карте" onPress={() => router.back()} style={styles.fullWidth} />
-      </SafeAreaView>
+      <View style={styles.stateRoot}>
+        <GlassBackdrop />
+        <SafeAreaView style={styles.stateSafe}>
+          <GlassCard tone="light" radius={28} style={styles.stateCard}>
+            <View style={styles.doneIcon}>
+              <Ionicons name="checkmark" size={34} color={glassTokens.success} />
+            </View>
+            <Text style={styles.stateTitle}>{isFree ? 'Видео опубликовано' : 'Видео отправлено'}</Text>
+            <Text style={styles.stateText}>
+              {isFree
+                ? 'Оно появилось на карте и доступно другим пользователям.'
+                : `Заказчик проверит его. После принятия на ваш баланс поступит ${formatCoins(task?.price ?? 0)} монет.`}
+            </Text>
+            <Button title="Вернуться к карте" onPress={() => router.back()} style={styles.fullWidth} />
+          </GlassCard>
+        </SafeAreaView>
+      </View>
     );
   }
 
@@ -268,7 +281,7 @@ export default function RecordScreen() {
         {/* Верх: закрыть + заголовок */}
         <View style={styles.topRow}>
           <Pressable onPress={close} style={[styles.roundBtn, recording && { opacity: 0.4 }]} hitSlop={8}>
-            <Ionicons name="close" size={24} color="#fff" />
+            <Ionicons name="close" size={22} color="#fff" />
           </Pressable>
           <View style={styles.taskPill}>
             <Text style={styles.taskPillText} numberOfLines={1}>
@@ -287,12 +300,16 @@ export default function RecordScreen() {
               </Text>
             </View>
           ) : (
-            <Text style={styles.hintText}>
-              Видео {minSec}–{maxSec} секунд
-            </Text>
+            <View style={styles.hintPill}>
+              <Text style={styles.hintText}>
+                Видео {minSec}–{maxSec} секунд
+              </Text>
+            </View>
           )}
           {recording && !canStop && (
-            <Text style={styles.hintText}>Остановить можно через {minSec - seconds} сек</Text>
+            <View style={styles.hintPill}>
+              <Text style={styles.hintText}>Остановить можно через {minSec - seconds} сек</Text>
+            </View>
           )}
         </View>
 
@@ -342,6 +359,8 @@ function Preview({
     if (uploading) player.pause();
   }, [uploading, player]);
 
+  const pct = Math.round(progress * 100);
+
   return (
     <View style={styles.cameraContainer}>
       <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} />
@@ -354,7 +373,7 @@ function Preview({
           <View style={styles.topRow}>
             {!uploading && (
               <Pressable onPress={onClose} style={styles.roundBtn} hitSlop={8}>
-                <Ionicons name="close" size={24} color="#fff" />
+                <Ionicons name="close" size={22} color="#fff" />
               </Pressable>
             )}
             <View style={styles.taskPill}>
@@ -364,36 +383,42 @@ function Preview({
 
           <Pressable style={{ flex: 1 }} onPress={Keyboard.dismiss} />
 
-          <View style={styles.previewPanel}>
-            {uploading ? (
-              <>
-                <Text style={typography.h3}>Загрузка видео… {Math.round(progress * 100)}%</Text>
-                <View style={styles.progressTrack}>
-                  <View style={[styles.progressFill, { width: `${Math.round(progress * 100)}%` }]} />
-                </View>
-                <Text style={[typography.caption, { marginTop: spacing.sm }]}>Не закрывайте приложение</Text>
-              </>
-            ) : (
-              <>
-                {isFree && (
-                  <Input
-                    placeholder="Подпись (необязательно)"
-                    value={caption}
-                    onChangeText={onCaptionChange}
-                    maxLength={140}
-                  />
-                )}
-                <View style={styles.previewButtons}>
-                  <Button title="Переснять" variant="secondary" icon="refresh" onPress={onRetake} style={{ flex: 1 }} />
-                  <Button
-                    title={isFree ? 'Опубликовать' : 'Отправить'}
-                    icon="send"
-                    onPress={onSend}
-                    style={{ flex: 1 }}
-                  />
-                </View>
-              </>
-            )}
+          <View style={styles.previewWrap}>
+            <View style={styles.previewPanel}>
+              {uploading ? (
+                <>
+                  <View style={styles.uploadHeader}>
+                    <Text style={styles.uploadTitle}>Загрузка видео…</Text>
+                    <Text style={styles.uploadPct}>{pct}%</Text>
+                  </View>
+                  <View style={styles.progressTrack}>
+                    <View style={[styles.progressFill, { width: `${pct}%` }]} />
+                    {pct > 0 && <View style={styles.progressDot} />}
+                  </View>
+                  <Text style={styles.uploadHint}>Не закрывайте приложение</Text>
+                </>
+              ) : (
+                <>
+                  {isFree && (
+                    <Input
+                      placeholder="Подпись (необязательно)"
+                      value={caption}
+                      onChangeText={onCaptionChange}
+                      maxLength={140}
+                    />
+                  )}
+                  <View style={styles.previewButtons}>
+                    <Button title="Переснять" variant="secondary" icon="refresh" onPress={onRetake} style={{ flex: 1 }} />
+                    <Button
+                      title={isFree ? 'Опубликовать' : 'Отправить'}
+                      icon="send"
+                      onPress={onSend}
+                      style={{ flex: 1 }}
+                    />
+                  </View>
+                </>
+              )}
+            </View>
           </View>
         </SafeAreaView>
       </KeyboardAvoidingView>
@@ -408,68 +433,99 @@ function format(sec: number) {
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#000' },
-  permission: {
-    flex: 1,
+  stateRoot: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
+  stateSafe: { width: '100%', alignItems: 'center' },
+  loaderCard: { padding: 24, alignItems: 'center', justifyContent: 'center' },
+  stateCard: { width: '100%', maxWidth: 420, padding: 24, alignItems: 'center' },
+  camIconBadge: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: '#141618',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.85)',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: spacing.xl,
-    backgroundColor: colors.background,
+    marginBottom: 16,
+    boxShadow: [{ offsetX: 0, offsetY: 8, blurRadius: 20, color: 'rgba(17, 19, 21, 0.22)' }],
   },
-  centerText: { textAlign: 'center', marginTop: spacing.sm, marginBottom: spacing.xl, lineHeight: 20 },
-  fullWidth: { alignSelf: 'stretch', marginTop: spacing.sm },
   doneIcon: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: colors.successSoft,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: glassTokens.successSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(22, 138, 91, 0.28)',
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: 16,
   },
+  stateTitle: {
+    fontSize: 21,
+    fontWeight: '700',
+    letterSpacing: -0.4,
+    color: glassTokens.ink,
+    textAlign: 'center',
+  },
+  stateText: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: glassTokens.inkSecondary,
+    textAlign: 'center',
+    marginTop: 8,
+    marginBottom: 20,
+  },
+  fullWidth: { alignSelf: 'stretch', marginTop: 8 },
 
   cameraContainer: { flex: 1, backgroundColor: '#000' },
   overlay: { flex: 1, justifyContent: 'space-between' },
-  topRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16 },
   roundBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    backgroundColor: 'rgba(17, 19, 23, 0.56)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.22)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   taskPill: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.lg,
+    backgroundColor: 'rgba(17, 19, 23, 0.56)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.22)',
+    borderRadius: 999,
+    paddingHorizontal: 16,
     paddingVertical: 10,
   },
-  taskPillText: { color: '#fff', fontSize: 14, fontWeight: '600' },
+  taskPillText: { color: '#fff', fontSize: 13.5, fontWeight: '600' },
 
-  timerWrap: { alignItems: 'center', gap: spacing.sm, marginTop: 'auto', marginBottom: spacing.xl },
+  timerWrap: { alignItems: 'center', gap: 8, marginTop: 'auto', marginBottom: 22 },
   timer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.pill,
+    gap: 8,
+    backgroundColor: 'rgba(17, 19, 23, 0.62)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.22)',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 999,
   },
-  recDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.danger },
-  timerText: { color: '#fff', fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  hintText: {
-    color: '#fff',
-    fontSize: 13,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    paddingHorizontal: spacing.md,
+  recDot: { width: 9, height: 9, borderRadius: 4.5, backgroundColor: glassTokens.accent },
+  timerText: { color: '#fff', fontSize: 15.5, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  hintPill: {
+    backgroundColor: 'rgba(17, 19, 23, 0.56)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.22)',
+    paddingHorizontal: 14,
     paddingVertical: 6,
-    borderRadius: radius.pill,
-    overflow: 'hidden',
+    borderRadius: 999,
   },
+  hintText: { color: '#fff', fontSize: 12.5, fontWeight: '500' },
 
-  bottomRow: { alignItems: 'center', paddingBottom: spacing.xxl },
+  bottomRow: { alignItems: 'center', paddingBottom: 32 },
   recordOuter: {
     width: 78,
     height: 78,
@@ -479,22 +535,52 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  recordInner: { width: 60, height: 60, borderRadius: 30, backgroundColor: colors.danger },
-  recordStop: { width: 30, height: 30, borderRadius: 6, backgroundColor: colors.danger },
+  recordInner: { width: 60, height: 60, borderRadius: 30, backgroundColor: glassTokens.danger },
+  recordStop: { width: 30, height: 30, borderRadius: 7, backgroundColor: glassTokens.danger },
 
+  previewWrap: { padding: 16 },
   previewPanel: {
-    backgroundColor: colors.surface,
-    margin: spacing.lg,
-    padding: spacing.lg,
-    borderRadius: radius.xl,
+    width: '100%',
+    maxWidth: 540,
+    alignSelf: 'center',
+    padding: 16,
+    borderRadius: 26,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.85)',
+    backgroundImage: [
+      {
+        type: 'linear-gradient',
+        direction: '145deg',
+        colorStops: [
+          { color: 'rgba(255, 255, 255, 0.82)', positions: ['0%'] },
+          { color: 'rgba(242, 238, 233, 0.68)', positions: ['100%'] },
+        ],
+      },
+    ],
+    boxShadow: [
+      { offsetX: 0, offsetY: 1, blurRadius: 0, color: 'rgba(255, 255, 255, 0.92)', inset: true },
+      { offsetX: 0, offsetY: 16, blurRadius: 34, color: 'rgba(15, 17, 20, 0.24)' },
+    ],
   },
-  previewButtons: { flexDirection: 'row', gap: spacing.md },
+  previewButtons: { flexDirection: 'row', gap: 10 },
+  uploadHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  uploadTitle: { fontSize: 16, fontWeight: '700', color: glassTokens.ink },
+  uploadPct: { fontSize: 15, fontWeight: '700', color: glassTokens.accent, fontVariant: ['tabular-nums'] },
   progressTrack: {
     height: 8,
     borderRadius: 4,
-    backgroundColor: colors.surfaceMuted,
-    marginTop: spacing.md,
-    overflow: 'hidden',
+    backgroundColor: 'rgba(17, 19, 21, 0.10)',
+    marginTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
-  progressFill: { height: '100%', backgroundColor: colors.primary },
+  progressFill: { height: 8, borderRadius: 4, backgroundColor: glassTokens.ink },
+  progressDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: glassTokens.accent,
+    marginLeft: -5,
+  },
+  uploadHint: { fontSize: 12, color: glassTokens.inkSecondary, marginTop: 8 },
 });
