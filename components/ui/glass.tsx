@@ -1,12 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { ComponentProps, ReactNode } from 'react';
-import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Pressable, StyleProp, StyleSheet, Text, useWindowDimensions, View, ViewStyle } from 'react-native';
 
 export const glassTokens = {
   ink: '#111315',
-  inkSecondary: 'rgba(17, 19, 21, 0.56)',
-  inkMuted: 'rgba(17, 19, 21, 0.40)',
-  hairline: 'rgba(17, 19, 21, 0.07)',
+  inkSecondary: 'rgba(17, 19, 21, 0.66)',
+  inkMuted: 'rgba(17, 19, 21, 0.46)',
+  hairline: 'rgba(17, 19, 21, 0.09)',
   accent: '#F47A35',
   accentBright: '#FF9B63',
   accentSoft: 'rgba(244, 122, 53, 0.14)',
@@ -23,22 +23,60 @@ export type StatusTone = 'primary' | 'info' | 'success' | 'neutral' | 'danger';
 
 /**
  * Неподвижный атмосферный фон для стеклянных карточек.
- * Скролл проходит поверх него, благодаря чему полупрозрачное стекло «живёт» при движении.
+ * Масштабируется под телефон и планшет, чтобы мягкие контрастные пятна
+ * и тонкие кольца проходили прямо под стеклянными поверхностями.
  */
 export function GlassBackdrop() {
+  const { width, height } = useWindowDimensions();
+  const base = Math.max(width, height);
+
+  const s1 = base * 0.56;
+  const s2 = base * 0.64;
+  const s3 = base * 0.54;
+  const s4 = base * 0.5;
+  const s5 = base * 0.46;
+
+  const r1 = base * 0.42;
+  const r2 = base * 0.58;
+  const r3 = base * 0.36;
+  const ringTop = height * 0.06;
+  const ringRight = width * 0.06;
+  const ringDiff = (r2 - r1) / 2;
+
   return (
     <View style={styles.backdrop} pointerEvents="none">
-      {/* Пять мягких цветовых пятен для глубины под стеклом */}
-      <View style={styles.blobTopRight} />
-      <View style={styles.blobTopLeft} />
-      <View style={styles.blobMidRight} />
-      <View style={styles.blobBottomLeft} />
-      <View style={styles.blobPearl} />
+      {/* Пять насыщенных мягких пятен — дают стеклу заметную глубину */}
+      <View style={[styles.blobAmberTop, { width: s1, height: s1, top: height * 0.02, left: width * 0.04 }]} />
+      <View style={[styles.blobCharcoalMid, { width: s2, height: s2, top: height * 0.16, right: -width * 0.04 }]} />
+      <View style={[styles.blobAmberBottom, { width: s3, height: s3, bottom: -height * 0.1, left: width * 0.08 }]} />
+      <View style={[styles.blobSlateBottom, { width: s4, height: s4, bottom: -height * 0.14, right: width * 0.18 }]} />
+      <View style={[styles.blobPearlTop, { width: s5, height: s5, top: -height * 0.12, left: width * 0.28 }]} />
 
-      {/* Тонкие топографические кольца — лёгкий намёк на карту */}
-      <View style={[styles.topoRing, styles.topoRingSm]} />
-      <View style={[styles.topoRing, styles.topoRingLg]} />
-      <View style={[styles.topoRing, styles.topoRingBottom]} />
+      {/* Тонкие топографические кольца, приглушающиеся под стеклом */}
+      <View
+        style={[
+          styles.topoRingDark,
+          { width: r1, height: r1, borderRadius: r1 / 2, top: ringTop, right: ringRight },
+        ]}
+      />
+      <View
+        style={[
+          styles.topoRingDark,
+          {
+            width: r2,
+            height: r2,
+            borderRadius: r2 / 2,
+            top: ringTop - ringDiff,
+            right: ringRight - ringDiff,
+          },
+        ]}
+      />
+      <View
+        style={[
+          styles.topoRingAccent,
+          { width: r3, height: r3, borderRadius: r3 / 2, bottom: height * 0.06, left: width * 0.08 },
+        ]}
+      />
     </View>
   );
 }
@@ -111,71 +149,71 @@ export function StatusPill({ text, tone = 'neutral' }: { text: string; tone?: St
 
 const toneStyles = StyleSheet.create({
   light: {
-    borderColor: 'rgba(255, 255, 255, 0.80)',
+    borderColor: 'rgba(255, 255, 255, 0.74)',
     backgroundImage: [
       {
         type: 'linear-gradient',
         direction: '145deg',
         colorStops: [
-          { color: 'rgba(255, 255, 255, 0.68)', positions: ['0%'] },
-          { color: 'rgba(255, 255, 255, 0.40)', positions: ['100%'] },
+          { color: 'rgba(255, 255, 255, 0.44)', positions: ['0%'] },
+          { color: 'rgba(255, 255, 255, 0.20)', positions: ['100%'] },
         ],
       },
     ],
     boxShadow: [
-      { offsetX: 0, offsetY: 1, blurRadius: 0, color: 'rgba(255, 255, 255, 0.85)', inset: true },
-      { offsetX: 0, offsetY: 10, blurRadius: 28, color: 'rgba(17, 19, 21, 0.07)' },
+      { offsetX: 0, offsetY: 1, blurRadius: 0, color: 'rgba(255, 255, 255, 0.92)', inset: true },
+      { offsetX: 0, offsetY: 12, blurRadius: 32, color: 'rgba(15, 17, 20, 0.10)' },
     ],
   },
   subtle: {
-    borderColor: 'rgba(255, 255, 255, 0.64)',
+    borderColor: 'rgba(255, 255, 255, 0.58)',
     backgroundImage: [
       {
         type: 'linear-gradient',
         direction: '145deg',
         colorStops: [
-          { color: 'rgba(255, 255, 255, 0.48)', positions: ['0%'] },
-          { color: 'rgba(255, 255, 255, 0.26)', positions: ['100%'] },
+          { color: 'rgba(255, 255, 255, 0.30)', positions: ['0%'] },
+          { color: 'rgba(255, 255, 255, 0.12)', positions: ['100%'] },
         ],
       },
     ],
     boxShadow: [
-      { offsetX: 0, offsetY: 1, blurRadius: 0, color: 'rgba(255, 255, 255, 0.65)', inset: true },
-      { offsetX: 0, offsetY: 6, blurRadius: 18, color: 'rgba(17, 19, 21, 0.04)' },
+      { offsetX: 0, offsetY: 1, blurRadius: 0, color: 'rgba(255, 255, 255, 0.72)', inset: true },
+      { offsetX: 0, offsetY: 8, blurRadius: 20, color: 'rgba(15, 17, 20, 0.06)' },
     ],
   },
   dark: {
-    borderColor: 'rgba(255, 255, 255, 0.16)',
+    borderColor: 'rgba(255, 255, 255, 0.22)',
     backgroundImage: [
       {
         type: 'linear-gradient',
         direction: '145deg',
         colorStops: [
-          { color: 'rgba(17, 19, 22, 0.92)', positions: ['0%'] },
-          { color: 'rgba(33, 37, 43, 0.82)', positions: ['100%'] },
+          { color: 'rgba(17, 19, 23, 0.80)', positions: ['0%'] },
+          { color: 'rgba(28, 32, 38, 0.64)', positions: ['100%'] },
         ],
       },
     ],
     boxShadow: [
-      { offsetX: 0, offsetY: 1, blurRadius: 0, color: 'rgba(255, 255, 255, 0.22)', inset: true },
-      { offsetX: 0, offsetY: 18, blurRadius: 36, color: 'rgba(15, 17, 20, 0.24)' },
+      { offsetX: 0, offsetY: 1, blurRadius: 0, color: 'rgba(255, 255, 255, 0.28)', inset: true },
+      { offsetX: 0, offsetY: 20, blurRadius: 42, color: 'rgba(12, 14, 18, 0.26)' },
     ],
   },
   accent: {
-    borderColor: 'rgba(244, 122, 53, 0.36)',
+    borderColor: 'rgba(244, 122, 53, 0.44)',
     backgroundImage: [
       {
         type: 'linear-gradient',
         direction: '145deg',
         colorStops: [
-          { color: 'rgba(244, 122, 53, 0.20)', positions: ['0%'] },
-          { color: 'rgba(255, 255, 255, 0.56)', positions: ['100%'] },
+          { color: 'rgba(244, 122, 53, 0.24)', positions: ['0%'] },
+          { color: 'rgba(255, 255, 255, 0.32)', positions: ['100%'] },
         ],
       },
     ],
     boxShadow: [
-      { offsetX: 0, offsetY: 1, blurRadius: 0, color: 'rgba(255, 255, 255, 0.75)', inset: true },
-      { offsetX: 0, offsetY: 10, blurRadius: 24, color: 'rgba(244, 122, 53, 0.10)' },
+      { offsetX: 0, offsetY: 1, blurRadius: 0, color: 'rgba(255, 255, 255, 0.78)', inset: true },
+      { offsetX: 0, offsetY: 10, blurRadius: 26, color: 'rgba(244, 122, 53, 0.14)' },
     ],
   },
 });
@@ -191,21 +229,17 @@ const styles = StyleSheet.create({
     backgroundImage: [
       {
         type: 'linear-gradient',
-        direction: '160deg',
+        direction: '150deg',
         colorStops: [
-          { color: '#F2EEE9', positions: ['0%'] },
-          { color: '#E5E1DA', positions: ['48%'] },
-          { color: '#D2CFC8', positions: ['100%'] },
+          { color: '#EDE8E1', positions: ['0%'] },
+          { color: '#D5CFC6', positions: ['50%'] },
+          { color: '#B8B3AA', positions: ['100%'] },
         ],
       },
     ],
   },
-  blobTopRight: {
+  blobAmberTop: {
     position: 'absolute',
-    width: 420,
-    height: 420,
-    top: -80,
-    right: -120,
     backgroundImage: [
       {
         type: 'radial-gradient',
@@ -213,39 +247,15 @@ const styles = StyleSheet.create({
         size: 'closest-side',
         position: { top: '50%', left: '50%' },
         colorStops: [
-          { color: 'rgba(26, 30, 35, 0.34)', positions: ['0%'] },
-          { color: 'rgba(26, 30, 35, 0.12)', positions: ['55%'] },
-          { color: 'rgba(26, 30, 35, 0)', positions: ['100%'] },
-        ],
-      },
-    ],
-  },
-  blobTopLeft: {
-    position: 'absolute',
-    width: 380,
-    height: 380,
-    top: 40,
-    left: -130,
-    backgroundImage: [
-      {
-        type: 'radial-gradient',
-        shape: 'circle',
-        size: 'closest-side',
-        position: { top: '50%', left: '50%' },
-        colorStops: [
-          { color: 'rgba(244, 122, 53, 0.24)', positions: ['0%'] },
-          { color: 'rgba(244, 122, 53, 0.08)', positions: ['52%'] },
+          { color: 'rgba(244, 122, 53, 0.42)', positions: ['0%'] },
+          { color: 'rgba(244, 122, 53, 0.16)', positions: ['48%'] },
           { color: 'rgba(244, 122, 53, 0)', positions: ['100%'] },
         ],
       },
     ],
   },
-  blobMidRight: {
+  blobCharcoalMid: {
     position: 'absolute',
-    width: 440,
-    height: 440,
-    top: 300,
-    right: -120,
     backgroundImage: [
       {
         type: 'radial-gradient',
@@ -253,19 +263,15 @@ const styles = StyleSheet.create({
         size: 'closest-side',
         position: { top: '50%', left: '50%' },
         colorStops: [
-          { color: 'rgba(48, 54, 49, 0.28)', positions: ['0%'] },
-          { color: 'rgba(48, 54, 49, 0.09)', positions: ['58%'] },
-          { color: 'rgba(48, 54, 49, 0)', positions: ['100%'] },
+          { color: 'rgba(24, 29, 34, 0.48)', positions: ['0%'] },
+          { color: 'rgba(24, 29, 34, 0.20)', positions: ['52%'] },
+          { color: 'rgba(24, 29, 34, 0)', positions: ['100%'] },
         ],
       },
     ],
   },
-  blobBottomLeft: {
+  blobAmberBottom: {
     position: 'absolute',
-    width: 380,
-    height: 380,
-    bottom: -60,
-    left: -100,
     backgroundImage: [
       {
         type: 'radial-gradient',
@@ -273,18 +279,15 @@ const styles = StyleSheet.create({
         size: 'closest-side',
         position: { top: '50%', left: '50%' },
         colorStops: [
-          { color: 'rgba(218, 134, 82, 0.20)', positions: ['0%'] },
-          { color: 'rgba(218, 134, 82, 0)', positions: ['100%'] },
+          { color: 'rgba(244, 122, 53, 0.34)', positions: ['0%'] },
+          { color: 'rgba(244, 122, 53, 0.11)', positions: ['54%'] },
+          { color: 'rgba(244, 122, 53, 0)', positions: ['100%'] },
         ],
       },
     ],
   },
-  blobPearl: {
+  blobSlateBottom: {
     position: 'absolute',
-    width: 320,
-    height: 320,
-    top: -40,
-    left: 60,
     backgroundImage: [
       {
         type: 'radial-gradient',
@@ -292,20 +295,37 @@ const styles = StyleSheet.create({
         size: 'closest-side',
         position: { top: '50%', left: '50%' },
         colorStops: [
-          { color: 'rgba(255, 253, 250, 0.72)', positions: ['0%'] },
-          { color: 'rgba(255, 253, 250, 0)', positions: ['100%'] },
+          { color: 'rgba(34, 40, 44, 0.36)', positions: ['0%'] },
+          { color: 'rgba(34, 40, 44, 0)', positions: ['100%'] },
         ],
       },
     ],
   },
-  topoRing: {
+  blobPearlTop: {
+    position: 'absolute',
+    backgroundImage: [
+      {
+        type: 'radial-gradient',
+        shape: 'circle',
+        size: 'closest-side',
+        position: { top: '50%', left: '50%' },
+        colorStops: [
+          { color: 'rgba(255, 253, 249, 0.78)', positions: ['0%'] },
+          { color: 'rgba(255, 253, 249, 0)', positions: ['100%'] },
+        ],
+      },
+    ],
+  },
+  topoRingDark: {
     position: 'absolute',
     borderWidth: 1,
-    borderColor: 'rgba(17, 19, 21, 0.055)',
+    borderColor: 'rgba(17, 19, 21, 0.085)',
   },
-  topoRingSm: { width: 340, height: 340, borderRadius: 170, top: -120, right: -140 },
-  topoRingLg: { width: 480, height: 480, borderRadius: 240, top: -190, right: -210 },
-  topoRingBottom: { width: 300, height: 300, borderRadius: 150, bottom: 50, left: -150 },
+  topoRingAccent: {
+    position: 'absolute',
+    borderWidth: 1,
+    borderColor: 'rgba(244, 122, 53, 0.18)',
+  },
 
   cardBase: { borderWidth: 1 },
 
@@ -314,7 +334,7 @@ const styles = StyleSheet.create({
     height: 42,
     borderRadius: 21,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.80)',
+    borderColor: 'rgba(255, 255, 255, 0.78)',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundImage: [
@@ -322,14 +342,14 @@ const styles = StyleSheet.create({
         type: 'linear-gradient',
         direction: '145deg',
         colorStops: [
-          { color: 'rgba(255, 255, 255, 0.72)', positions: ['0%'] },
-          { color: 'rgba(255, 255, 255, 0.42)', positions: ['100%'] },
+          { color: 'rgba(255, 255, 255, 0.50)', positions: ['0%'] },
+          { color: 'rgba(255, 255, 255, 0.22)', positions: ['100%'] },
         ],
       },
     ],
     boxShadow: [
-      { offsetX: 0, offsetY: 1, blurRadius: 0, color: 'rgba(255, 255, 255, 0.85)', inset: true },
-      { offsetX: 0, offsetY: 6, blurRadius: 16, color: 'rgba(17, 19, 21, 0.06)' },
+      { offsetX: 0, offsetY: 1, blurRadius: 0, color: 'rgba(255, 255, 255, 0.90)', inset: true },
+      { offsetX: 0, offsetY: 6, blurRadius: 16, color: 'rgba(17, 19, 21, 0.08)' },
     ],
   },
   iconBtnPressed: {

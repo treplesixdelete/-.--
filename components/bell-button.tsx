@@ -55,7 +55,7 @@ const styles = StyleSheet.create({
     height: 42,
     borderRadius: 21,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.80)',
+    borderColor: 'rgba(255, 255, 255, 0.78)',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundImage: [
@@ -63,14 +63,14 @@ const styles = StyleSheet.create({
         type: 'linear-gradient',
         direction: '145deg',
         colorStops: [
-          { color: 'rgba(255, 255, 255, 0.72)', positions: ['0%'] },
-          { color: 'rgba(255, 255, 255, 0.42)', positions: ['100%'] },
+          { color: 'rgba(255, 255, 255, 0.50)', positions: ['0%'] },
+          { color: 'rgba(255, 255, 255, 0.22)', positions: ['100%'] },
         ],
       },
     ],
     boxShadow: [
-      { offsetX: 0, offsetY: 1, blurRadius: 0, color: 'rgba(255, 255, 255, 0.85)', inset: true },
-      { offsetX: 0, offsetY: 6, blurRadius: 16, color: 'rgba(17, 19, 21, 0.06)' },
+      { offsetX: 0, offsetY: 1, blurRadius: 0, color: 'rgba(255, 255, 255, 0.90)', inset: true },
+      { offsetX: 0, offsetY: 6, blurRadius: 16, color: 'rgba(17, 19, 21, 0.08)' },
     ],
   },
   glassPressed: {
