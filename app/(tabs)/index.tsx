@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import MapView, { Circle, LongPressEvent } from 'react-native-maps';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BellButton } from '../../components/bell-button';
 import { TaskCard } from '../../components/task-card';
 import { MarkerVariant, TaskMarker } from '../../components/task-marker';
 import { Button } from '../../components/ui/button';
@@ -364,10 +365,13 @@ export default function MapScreen() {
           <Ionicons name="videocam-outline" size={16} color={colors.textSecondary} />
           <Text style={styles.chipText}>Доступно: {nearbyCount}</Text>
         </View>
-        <Pressable style={styles.chip} onPress={() => router.navigate('/(tabs)/profile')}>
-          <Ionicons name="wallet-outline" size={16} color={colors.primary} />
-          <Text style={[styles.chipText, { color: colors.text }]}>{balance}</Text>
-        </Pressable>
+        <View style={styles.topRight}>
+          <Pressable style={styles.chip} onPress={() => router.navigate('/(tabs)/profile')}>
+            <Ionicons name="wallet-outline" size={16} color={colors.primary} />
+            <Text style={[styles.chipText, { color: colors.text }]}>{balance}</Text>
+          </Pressable>
+          <BellButton variant="pill" />
+        </View>
       </SafeAreaView>
 
       {/* Подсказка и кнопка «моё местоположение» */}
@@ -535,9 +539,11 @@ const styles = StyleSheet.create({
     right: 0,
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
   },
+  topRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',

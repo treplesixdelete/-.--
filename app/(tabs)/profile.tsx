@@ -4,6 +4,7 @@ import { signOut } from 'firebase/auth';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BellButton } from '../../components/bell-button';
 import { Button } from '../../components/ui/button';
 import { Badge, Card } from '../../components/ui/card';
 import { colors, radius, spacing, typography } from '../../constants/theme';
@@ -97,6 +98,7 @@ export default function ProfileScreen() {
             <Text style={typography.h2}>{name}</Text>
             <Text style={typography.bodySecondary}>{user?.email}</Text>
           </View>
+          <BellButton />
           <Pressable onPress={handleLogout} hitSlop={10} style={styles.iconBtn}>
             <Ionicons name="log-out-outline" size={22} color={colors.textSecondary} />
           </Pressable>

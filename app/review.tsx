@@ -126,8 +126,12 @@ export default function ReviewScreen() {
         <View style={styles.videoBox}>
           {submission ? (
             <Player uri={submission.videoUrl} />
-          ) : (
+          ) : task.submissionId ? (
             <ActivityIndicator color="#fff" />
+          ) : (
+            <Text style={{ color: '#9CA3AF', fontSize: 14, textAlign: 'center', padding: spacing.lg }}>
+              Видео недоступно или было отклонено
+            </Text>
           )}
         </View>
 
