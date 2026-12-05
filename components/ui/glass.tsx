@@ -21,6 +21,8 @@ export const glassTokens = {
 export type GlassTone = 'light' | 'subtle' | 'dark' | 'accent';
 export type StatusTone = 'primary' | 'info' | 'success' | 'neutral' | 'danger';
 
+export const formatCoins = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
 /**
  * Неподвижный атмосферный фон для стеклянных карточек.
  * Масштабируется под телефон и планшет, чтобы мягкие контрастные пятна

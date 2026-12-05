@@ -1,14 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { ComponentProps } from 'react';
 import { ActivityIndicator, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
-import { colors, radius, spacing } from '../../constants/theme';
+import { glassTokens } from './glass';
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
+export type ButtonVariant = 'primary' | 'accent' | 'secondary' | 'ghost' | 'danger';
 
 type Props = {
   title: string;
   onPress?: () => void;
-  variant?: Variant;
+  variant?: ButtonVariant;
   icon?: ComponentProps<typeof Ionicons>['name'];
   loading?: boolean;
   disabled?: boolean;
@@ -16,8 +16,8 @@ type Props = {
 };
 
 export function Button({ title, onPress, variant = 'primary', icon, loading, disabled, style }: Props) {
-  const v = variants[variant];
   const isDisabled = disabled || loading;
+  const textColor = textColors[variant];
 
   return (
     <Pressable
@@ -25,40 +25,88 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
       disabled={isDisabled}
       style={({ pressed }) => [
         styles.base,
-        { backgroundColor: pressed ? v.bgPressed : v.bg, borderColor: v.border },
+        variantStyles[variant],
+        pressed && !isDisabled && pressedStyles[variant],
         isDisabled && styles.disabled,
         style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={v.text} />
+        <ActivityIndicator color={textColor} />
       ) : (
         <View style={styles.content}>
-          {icon && <Ionicons name={icon} size={18} color={v.text} />}
-          <Text style={[styles.text, { color: v.text }]}>{title}</Text>
+          {icon && <Ionicons name={icon} size={17} color={textColor} />}
+          <Text style={[styles.text, { color: textColor }]}>{title}</Text>
         </View>
       )}
     </Pressable>
   );
 }
 
-const variants: Record<Variant, { bg: string; bgPressed: string; text: string; border: string }> = {
-  primary: { bg: colors.primary, bgPressed: colors.primaryPressed, text: colors.textOnPrimary, border: colors.primary },
-  secondary: { bg: colors.surface, bgPressed: colors.surfaceMuted, text: colors.text, border: colors.border },
-  ghost: { bg: 'transparent', bgPressed: colors.surfaceMuted, text: colors.textSecondary, border: 'transparent' },
-  danger: { bg: colors.dangerSoft, bgPressed: '#F9DADB', text: colors.danger, border: colors.dangerSoft },
+const textColors: Record<ButtonVariant, string> = {
+  primary: '#FFFFFF',
+  accent: '#FFFFFF',
+  secondary: glassTokens.ink,
+  ghost: glassTokens.inkSecondary,
+  danger: glassTokens.danger,
 };
+
+const variantStyles = StyleSheet.create({
+  primary: {
+    backgroundColor: glassTokens.ink,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+    boxShadow: [{ offsetX: 0, offsetY: 8, blurRadius: 20, color: 'rgba(17, 19, 21, 0.22)' }],
+  },
+  accent: {
+    backgroundColor: glassTokens.accent,
+    borderColor: 'rgba(255, 255, 255, 0.24)',
+    boxShadow: [{ offsetX: 0, offsetY: 8, blurRadius: 20, color: 'rgba(244, 122, 53, 0.28)' }],
+  },
+  secondary: {
+    borderColor: 'rgba(255, 255, 255, 0.78)',
+    backgroundImage: [
+      {
+        type: 'linear-gradient',
+        direction: '145deg',
+        colorStops: [
+          { color: 'rgba(255, 255, 255, 0.58)', positions: ['0%'] },
+          { color: 'rgba(255, 255, 255, 0.28)', positions: ['100%'] },
+        ],
+      },
+    ],
+    boxShadow: [
+      { offsetX: 0, offsetY: 1, blurRadius: 0, color: 'rgba(255, 255, 255, 0.90)', inset: true },
+      { offsetX: 0, offsetY: 6, blurRadius: 16, color: 'rgba(17, 19, 21, 0.06)' },
+    ],
+  },
+  ghost: {
+    backgroundColor: 'transparent',
+    borderColor: 'transparent',
+  },
+  danger: {
+    backgroundColor: 'rgba(217, 56, 62, 0.13)',
+    borderColor: 'rgba(217, 56, 62, 0.26)',
+  },
+});
+
+const pressedStyles = StyleSheet.create({
+  primary: { backgroundColor: '#242830', transform: [{ scale: 0.985 }] },
+  accent: { backgroundColor: '#DE6624', transform: [{ scale: 0.985 }] },
+  secondary: { opacity: 0.85, transform: [{ scale: 0.985 }] },
+  ghost: { backgroundColor: 'rgba(17, 19, 21, 0.06)', transform: [{ scale: 0.985 }] },
+  danger: { backgroundColor: 'rgba(217, 56, 62, 0.20)', transform: [{ scale: 0.985 }] },
+});
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 50,
-    paddingHorizontal: spacing.xl,
-    borderRadius: radius.md,
+    minHeight: 46,
+    paddingHorizontal: 20,
+    borderRadius: 999,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  content: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  text: { fontSize: 16, fontWeight: '600' },
+  content: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  text: { fontSize: 14.5, fontWeight: '600' },
   disabled: { opacity: 0.5 },
 });

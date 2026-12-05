@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
+import { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, spacing, typography } from '../constants/theme';
 import { Button } from './ui/button';
-import { Badge, Card } from './ui/card';
+import { formatCoins, GlassCard, glassTokens, StatusPill, StatusTone } from './ui/glass';
 
 type Props = {
   title: string;
@@ -12,7 +12,7 @@ type Props = {
   distance?: number;
   /** Требуемая длительность видео, например «30–60 сек» */
   duration?: string;
-  status?: { text: string; tone: 'primary' | 'neutral' | 'success' | 'danger' | 'info' };
+  status?: { text: string; tone: StatusTone };
   actionTitle?: string;
   onAction?: () => void;
   actionLoading?: boolean;
@@ -25,7 +25,7 @@ export function formatDistance(m?: number) {
   return m < 1000 ? `${Math.round(m)} м от вас` : `${(m / 1000).toFixed(1)} км от вас`;
 }
 
-/** Карточка задания (по референсу: лейбл, цена, заголовок, описание, мета, кнопка) */
+/** Карточка задания в стеклянном стиле */
 export function TaskCard({
   title,
   description,
@@ -38,12 +38,17 @@ export function TaskCard({
   actionLoading,
   flat,
 }: Props) {
-  const Wrapper = flat ? View : Card;
-  return (
-    <Wrapper>
+  const renderWrapper = (children: ReactNode) =>
+    flat ? <View>{children}</View> : <GlassCard style={styles.card}>{children}</GlassCard>;
+
+  return renderWrapper(
+    <>
       <View style={styles.header}>
-        <Text style={typography.label}>Видеозадание</Text>
-        <Text style={styles.price}>+{price} монет</Text>
+        <View style={styles.labelRow}>
+          <View style={styles.labelDot} />
+          <Text style={styles.label}>ВИДЕОЗАДАНИЕ</Text>
+        </View>
+        <Text style={styles.price}>+{formatCoins(price)} монет</Text>
       </View>
 
       <Text style={styles.title}>{title}</Text>
@@ -56,30 +61,35 @@ export function TaskCard({
       <View style={styles.meta}>
         {distance != null && (
           <View style={styles.metaItem}>
-            <Ionicons name="location-outline" size={14} color={colors.textMuted} />
-            <Text style={typography.caption}>{formatDistance(distance)}</Text>
+            <Ionicons name="location-outline" size={14} color={glassTokens.inkMuted} />
+            <Text style={styles.metaText}>{formatDistance(distance)}</Text>
           </View>
         )}
         <View style={styles.metaItem}>
-          <Ionicons name="time-outline" size={14} color={colors.textMuted} />
-          <Text style={typography.caption}>{duration}</Text>
+          <Ionicons name="time-outline" size={14} color={glassTokens.inkMuted} />
+          <Text style={styles.metaText}>{duration}</Text>
         </View>
-        {status && <Badge text={status.text} tone={status.tone} />}
+        {status && <StatusPill text={status.text} tone={status.tone} compact />}
       </View>
 
       {actionTitle && (
         <Button title={actionTitle} onPress={onAction} loading={actionLoading} style={styles.action} />
       )}
-    </Wrapper>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
+  card: { padding: 16 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  price: { fontSize: 15, fontWeight: '700', color: colors.text },
-  title: { ...typography.h3, marginTop: spacing.sm },
-  description: { ...typography.bodySecondary, marginTop: spacing.xs, lineHeight: 20 },
-  meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.md, marginTop: spacing.md },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  labelDot: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: glassTokens.accent },
+  label: { fontSize: 10.5, fontWeight: '700', letterSpacing: 1.1, color: glassTokens.accent },
+  price: { fontSize: 14.5, fontWeight: '700', color: glassTokens.ink, fontVariant: ['tabular-nums'] },
+  title: { fontSize: 16.5, fontWeight: '700', letterSpacing: -0.3, color: glassTokens.ink, marginTop: 8 },
+  description: { fontSize: 13.5, lineHeight: 19, color: glassTokens.inkSecondary, marginTop: 4 },
+  meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginTop: 12 },
   metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  action: { marginTop: spacing.lg },
+  metaText: { fontSize: 12, color: glassTokens.inkMuted },
+  action: { marginTop: 14 },
 });

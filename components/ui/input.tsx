@@ -1,6 +1,6 @@
 import { ComponentType, useState } from 'react';
 import { StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
-import { colors, radius, spacing } from '../../constants/theme';
+import { glassTokens } from './glass';
 
 type Props = TextInputProps & {
   label?: string;
@@ -17,7 +17,7 @@ export function Input({ label, error, style, multiline, onFocus, onBlur, as, ...
     <View style={styles.wrapper}>
       {label && <Text style={styles.label}>{label}</Text>}
       <Field
-        placeholderTextColor={colors.textMuted}
+        placeholderTextColor={glassTokens.inkMuted}
         multiline={multiline}
         onFocus={(e) => {
           setFocused(true);
@@ -42,20 +42,26 @@ export function Input({ label, error, style, multiline, onFocus, onBlur, as, ...
 }
 
 const styles = StyleSheet.create({
-  wrapper: { marginBottom: spacing.lg },
-  label: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginBottom: spacing.xs + 2 },
-  input: {
-    backgroundColor: colors.surfaceMuted,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: 14,
-    fontSize: 16,
-    color: colors.text,
+  wrapper: { marginBottom: 12 },
+  label: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: glassTokens.inkSecondary,
+    marginBottom: 5,
+    letterSpacing: 0.2,
   },
-  multiline: { minHeight: 96, textAlignVertical: 'top' },
-  focused: { borderColor: colors.primary, backgroundColor: colors.surface },
-  errorBorder: { borderColor: colors.danger },
-  error: { fontSize: 12, color: colors.danger, marginTop: spacing.xs },
+  input: {
+    backgroundColor: 'rgba(255, 255, 255, 0.50)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.76)',
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 11.5,
+    fontSize: 14.5,
+    color: glassTokens.ink,
+  },
+  multiline: { minHeight: 84, textAlignVertical: 'top' },
+  focused: { borderColor: glassTokens.ink, backgroundColor: 'rgba(255, 255, 255, 0.80)' },
+  errorBorder: { borderColor: glassTokens.danger },
+  error: { fontSize: 11.5, color: glassTokens.danger, marginTop: 4 },
 });

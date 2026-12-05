@@ -5,10 +5,11 @@ import { router } from 'expo-router';
 import { signOut } from 'firebase/auth';
 import { ComponentProps, useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BellButton } from '../../components/bell-button';
 import {
   CountPill,
+  formatCoins,
   GlassBackdrop,
   GlassCard,
   GlassIconButton,
@@ -37,11 +38,11 @@ const TABS: { key: Tab; title: string }[] = [
   { key: 'history', title: 'Операции' },
 ];
 
-const formatCoins = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-
 export default function ProfileScreen() {
   const { width } = useWindowDimensions();
   const compact = width < 520;
+  const insets = useSafeAreaInsets();
+  const listBottomPadding = Math.max(insets.bottom, 10) + 84;
 
   const { user, profile } = useAuth();
   const uid = user?.uid;
@@ -122,7 +123,7 @@ export default function ProfileScreen() {
       <SafeAreaView style={styles.safe} edges={['top']}>
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={[styles.scroll, compact && styles.scrollCompact]}
+          contentContainerStyle={[styles.scroll, compact && styles.scrollCompact, { paddingBottom: listBottomPadding }]}
         >
           <View style={[styles.inner, compact && styles.innerCompact]}>
             {/* Шапка */}

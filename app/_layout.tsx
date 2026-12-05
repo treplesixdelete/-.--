@@ -3,7 +3,6 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { colors } from '../constants/theme';
 import { AuthProvider, useAuth } from '../hooks/use-auth';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -21,7 +20,7 @@ function RootNavigator() {
   const loggedIn = !!user;
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#E5E1DA' } }}>
       {/* Доступно только гостям */}
       <Stack.Protected guard={!loggedIn}>
         <Stack.Screen name="index" />
