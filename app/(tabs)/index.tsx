@@ -4,15 +4,15 @@ import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import MapView, { Circle, LongPressEvent, MapPressEvent } from 'react-native-maps';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BellButton } from '../../components/bell-button';
 import { formatDistance, TaskCard } from '../../components/task-card';
 import { MarkerVariant, TaskMarker } from '../../components/task-marker';
 import { Button } from '../../components/ui/button';
+import { formatCoins, GlassBackdrop, GlassCard, glassTokens, StatusPill } from '../../components/ui/glass';
 import { Input } from '../../components/ui/input';
-import { colors, radius, shadow, spacing, typography } from '../../constants/theme';
 import { useAuth } from '../../hooks/use-auth';
 import { formatDate } from '../../services/profile';
 import {
@@ -40,6 +40,12 @@ const mapStyle = [
 ];
 
 export default function MapScreen() {
+  const { width } = useWindowDimensions();
+  const compact = width < 520;
+  const insets = useSafeAreaInsets();
+  const bottomOffset = Math.max(insets.bottom, 10) + 74;
+  const sheetBottomPadding = Math.max(insets.bottom, 10) + 84;
+
   const { user, profile } = useAuth();
   const uid = user?.uid;
   const mapRef = useRef<MapView>(null);
@@ -326,9 +332,12 @@ export default function MapScreen() {
 
   if (!locationReady) {
     return (
-      <View style={styles.loader}>
-        <ActivityIndicator color={colors.primary} size="large" />
-        <Text style={[typography.bodySecondary, { marginTop: spacing.md }]}>Определяем местоположение…</Text>
+      <View style={styles.loaderRoot}>
+        <GlassBackdrop />
+        <GlassCard tone="light" radius={24} style={styles.loaderCard}>
+          <ActivityIndicator color={glassTokens.ink} size="large" />
+          <Text style={styles.loaderText}>Определяем местоположение…</Text>
+        </GlassCard>
       </View>
     );
   }
@@ -374,7 +383,7 @@ export default function MapScreen() {
           <Circle
             center={selectedTask}
             radius={selectedTask.radius}
-            strokeColor={colors.primary}
+            strokeColor={glassTokens.accent}
             fillColor="rgba(244,122,53,0.12)"
             strokeWidth={1.5}
           />
@@ -385,7 +394,7 @@ export default function MapScreen() {
             <Circle
               center={draftPoint}
               radius={taskRadius}
-              strokeColor={colors.primary}
+              strokeColor={glassTokens.accent}
               fillColor="rgba(244,122,53,0.12)"
               strokeWidth={1.5}
             />
@@ -394,23 +403,31 @@ export default function MapScreen() {
       </MapView>
 
       {/* Верхняя панель */}
-      <SafeAreaView edges={['top']} style={styles.topBar} pointerEvents="box-none">
-        <View style={styles.chip}>
-          <Ionicons name="videocam-outline" size={16} color={colors.textSecondary} />
-          <Text style={styles.chipText}>Доступно: {nearbyCount}</Text>
+      <SafeAreaView edges={['top']} style={[styles.topBar, compact && styles.topBarCompact]} pointerEvents="box-none">
+        <View style={[styles.glassPill, compact && styles.glassPillCompact]}>
+          <View style={styles.pillDot} />
+          <Text style={[styles.pillText, compact && styles.pillTextCompact]}>Доступно: {nearbyCount}</Text>
         </View>
-        <View style={styles.topRight}>
-          <Pressable style={styles.chip} onPress={() => router.navigate('/(tabs)/profile')}>
-            <Ionicons name="wallet-outline" size={16} color={colors.primary} />
-            <Text style={[styles.chipText, { color: colors.text }]}>{balance}</Text>
+
+        <View style={[styles.topRight, compact && styles.topRightCompact]}>
+          <Pressable
+            style={({ pressed }) => [
+              styles.balancePill,
+              compact && styles.balancePillCompact,
+              pressed && { opacity: 0.85 },
+            ]}
+            onPress={() => router.navigate('/(tabs)/profile')}
+          >
+            <Ionicons name="wallet-outline" size={compact ? 14 : 16} color={glassTokens.accent} />
+            <Text style={[styles.balanceText, compact && styles.balanceTextCompact]}>{formatCoins(balance)}</Text>
           </Pressable>
-          <BellButton variant="pill" />
+          <BellButton variant="glass" compact={compact} />
         </View>
       </SafeAreaView>
 
       {/* Подсказка и правые кнопки */}
       {pickingPoint ? (
-        <View style={styles.pickingBanner}>
+        <View style={[styles.pickingBanner, { bottom: bottomOffset, right: compact ? 74 : 84 }]}>
           <Text style={[styles.hintText, { flex: 1 }]}>Нажмите на карту, чтобы выбрать точку</Text>
           <Pressable onPress={() => setPickingPoint(false)} hitSlop={8}>
             <Text style={styles.pickingCancel}>Отмена</Text>
@@ -420,18 +437,26 @@ export default function MapScreen() {
         !selectedTask &&
         !selectedVideo &&
         !draftPoint && (
-          <View style={styles.hint} pointerEvents="none">
-            <Text style={styles.hintText}>Удерживайте карту для задания или нажмите +</Text>
+          <View style={[styles.hint, { bottom: bottomOffset, right: compact ? 74 : 84 }]} pointerEvents="none">
+            <Text style={styles.hintText} numberOfLines={1}>
+              Удерживайте карту или нажмите +
+            </Text>
           </View>
         )
       )}
 
-      <View style={styles.fabGroup} pointerEvents="box-none">
-        <Pressable style={styles.fab} onPress={centerOnMe}>
-          <Ionicons name="locate" size={22} color={colors.text} />
+      <View style={[styles.fabGroup, { bottom: bottomOffset }]} pointerEvents="box-none">
+        <Pressable
+          style={({ pressed }) => [styles.fabGlass, compact && styles.fabGlassCompact, pressed && styles.fabPressed]}
+          onPress={centerOnMe}
+        >
+          <Ionicons name="locate" size={compact ? 19 : 21} color={glassTokens.ink} />
         </Pressable>
-        <Pressable style={styles.fabPrimary} onPress={openAddMenu}>
-          <Ionicons name="add" size={26} color="#fff" />
+        <Pressable
+          style={({ pressed }) => [styles.fabDark, compact && styles.fabDarkCompact, pressed && styles.fabPressed]}
+          onPress={openAddMenu}
+        >
+          <Ionicons name="add" size={compact ? 22 : 25} color="#fff" />
         </Pressable>
       </View>
 
@@ -444,7 +469,7 @@ export default function MapScreen() {
         backgroundStyle={styles.sheetBg}
         handleIndicatorStyle={styles.sheetHandle}
       >
-        <BottomSheetView style={styles.sheetContent}>
+        <BottomSheetView style={[styles.sheetContent, { paddingBottom: sheetBottomPadding }]}>
           {selectedTask && (
             <>
               <TaskCard
@@ -456,19 +481,19 @@ export default function MapScreen() {
                 flat
               />
               <View style={styles.metaRow}>
-                <Ionicons name="radio-button-on-outline" size={16} color={colors.textMuted} />
-                <Text style={typography.bodySecondary}>Снимать в радиусе {selectedTask.radius} м от точки</Text>
+                <Ionicons name="radio-button-on-outline" size={16} color={glassTokens.inkMuted} />
+                <Text style={styles.metaText}>Снимать в радиусе {selectedTask.radius} м от точки</Text>
               </View>
               {selectedTask.authorId === uid && (
                 <View style={styles.metaRow}>
-                  <Ionicons name="person-outline" size={16} color={colors.textMuted} />
-                  <Text style={typography.bodySecondary}>Это ваше задание</Text>
+                  <Ionicons name="person-outline" size={16} color={glassTokens.inkMuted} />
+                  <Text style={styles.metaText}>Это ваше задание</Text>
                 </View>
               )}
               {selectedTask.status === 'review' && (
                 <View style={styles.metaRow}>
-                  <Ionicons name="hourglass-outline" size={16} color={colors.textMuted} />
-                  <Text style={typography.bodySecondary}>
+                  <Ionicons name="hourglass-outline" size={16} color={glassTokens.inkMuted} />
+                  <Text style={styles.metaText}>
                     {selectedTask.authorId === uid ? 'Видео загружено, ждёт вашей проверки' : 'Видео на проверке у заказчика'}
                   </Text>
                 </View>
@@ -481,7 +506,7 @@ export default function MapScreen() {
                       variant="danger"
                       onPress={() => handleCancelTask(selectedTask)}
                       loading={busy}
-                      style={{ marginTop: spacing.lg }}
+                      style={{ marginTop: 16 }}
                     />
                   )}
                   {(selectedTask.status === 'review' || selectedTask.status === 'completed') && (
@@ -492,7 +517,7 @@ export default function MapScreen() {
                         infoSheetRef.current?.close();
                         router.push({ pathname: '/review', params: { taskId: id } });
                       }}
-                      style={{ marginTop: spacing.lg }}
+                      style={{ marginTop: 16 }}
                     />
                   )}
                 </>
@@ -506,14 +531,14 @@ export default function MapScreen() {
                     infoSheetRef.current?.close();
                     router.push({ pathname: '/review', params: { taskId: id } });
                   }}
-                  style={{ marginTop: spacing.lg }}
+                  style={{ marginTop: 16 }}
                 />
               ) : selectedTask.status === 'active' ? (
                 <Button
                   title="Взять задание"
                   onPress={() => handleTakeTask(selectedTask)}
                   loading={busy}
-                  style={{ marginTop: spacing.lg }}
+                  style={{ marginTop: 16 }}
                 />
               ) : selectedTask.status === 'in_progress' && selectedTask.executorId === uid ? (
                 <>
@@ -521,14 +546,14 @@ export default function MapScreen() {
                     title="Снять видео"
                     onPress={() => handleContinueTask(selectedTask)}
                     loading={busy}
-                    style={{ marginTop: spacing.lg }}
+                    style={{ marginTop: 16 }}
                   />
                   <Button
                     title="Отказаться"
                     variant="ghost"
                     onPress={() => handleAbandonTask(selectedTask)}
                     disabled={busy}
-                    style={{ marginTop: spacing.sm }}
+                    style={{ marginTop: 8 }}
                   />
                 </>
               ) : null}
@@ -551,11 +576,12 @@ export default function MapScreen() {
         backgroundStyle={styles.sheetBg}
         handleIndicatorStyle={styles.sheetHandle}
       >
-        <BottomSheetScrollView contentContainerStyle={styles.sheetContent} keyboardShouldPersistTaps="handled">
-          <Text style={typography.h2}>Новое задание</Text>
-          <Text style={[typography.bodySecondary, { marginTop: 4, marginBottom: spacing.xl }]}>
-            Исполнитель снимет видео в выбранной точке
-          </Text>
+        <BottomSheetScrollView
+          contentContainerStyle={[styles.sheetContent, { paddingBottom: sheetBottomPadding }]}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Text style={styles.sheetTitle}>Новое задание</Text>
+          <Text style={styles.sheetSubtitle}>Исполнитель снимет видео в выбранной точке</Text>
 
           <Input
             as={BottomSheetTextInput}
@@ -589,29 +615,39 @@ export default function MapScreen() {
 
           <Text style={styles.fieldLabel}>Радиус съёмки</Text>
           <View style={styles.radiusRow}>
-            {RADIUS_OPTIONS.map((r) => (
-              <Pressable
-                key={r}
-                onPress={() => setTaskRadius(r)}
-                style={[styles.radiusChip, taskRadius === r && styles.radiusChipActive]}
+            {RADIUS_OPTIONS.map((r) => {
+              const active = taskRadius === r;
+              return (
+                <Pressable
+                  key={r}
+                  onPress={() => setTaskRadius(r)}
+                  style={[styles.radiusChip, active && styles.radiusChipActive]}
+                >
+                  <Text style={[styles.radiusText, active && styles.radiusTextActive]}>{r} м</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <View style={styles.summaryBox}>
+            <View style={styles.summaryRow}>
+              <Text style={styles.summaryLabel}>Баланс</Text>
+              <Text style={styles.summaryValue}>{formatCoins(balance)} монет</Text>
+            </View>
+            <View style={[styles.summaryRow, styles.summaryBorder]}>
+              <Text style={styles.summaryLabel}>После создания</Text>
+              <Text
+                style={[
+                  styles.summaryValue,
+                  { fontWeight: '700', color: balance - priceNum < 0 ? glassTokens.danger : glassTokens.ink },
+                ]}
               >
-                <Text style={[styles.radiusText, taskRadius === r && styles.radiusTextActive]}>{r} м</Text>
-              </Pressable>
-            ))}
+                {formatCoins(balance - priceNum)} монет
+              </Text>
+            </View>
           </View>
 
-          <View style={styles.summary}>
-            <Text style={typography.bodySecondary}>Баланс</Text>
-            <Text style={typography.body}>{balance} монет</Text>
-          </View>
-          <View style={styles.summary}>
-            <Text style={typography.bodySecondary}>После создания</Text>
-            <Text style={[typography.body, { fontWeight: '600', color: balance - priceNum < 0 ? colors.danger : colors.text }]}>
-              {balance - priceNum} монет
-            </Text>
-          </View>
-
-          <Button title="Создать задание" onPress={handleCreate} loading={busy} style={{ marginTop: spacing.lg }} />
+          <Button title="Создать задание" onPress={handleCreate} loading={busy} style={{ marginTop: 16 }} />
           <Button
             title="Отмена"
             variant="ghost"
@@ -619,7 +655,7 @@ export default function MapScreen() {
               createSheetRef.current?.close();
               resetForm();
             }}
-            style={{ marginTop: spacing.sm }}
+            style={{ marginTop: 6 }}
           />
         </BottomSheetScrollView>
       </BottomSheet>
@@ -633,7 +669,7 @@ export default function MapScreen() {
         backgroundStyle={styles.sheetBg}
         handleIndicatorStyle={styles.sheetHandle}
       >
-        <BottomSheetView style={styles.sheetContent}>
+        <BottomSheetView style={[styles.sheetContent, { paddingBottom: sheetBottomPadding }]}>
           {selectedVideo && (
             <>
               <Pressable
@@ -646,35 +682,35 @@ export default function MapScreen() {
               >
                 <Image source={{ uri: selectedVideo.thumbnailUrl }} style={styles.videoThumb} contentFit="cover" />
                 <View style={styles.playOverlay}>
-                  <Ionicons name="play" size={26} color="#fff" style={{ marginLeft: 3 }} />
+                  <Ionicons name="play" size={24} color="#fff" style={{ marginLeft: 3 }} />
                 </View>
               </Pressable>
 
-              <View style={[styles.summary, { marginTop: spacing.md, paddingVertical: 0 }]}>
-                <Text style={styles.freeLabel}>Свободное видео</Text>
-                <Text style={typography.caption}>{selectedVideo.duration} сек</Text>
+              <View style={styles.videoHeader}>
+                <StatusPill text="Свободное видео" tone="info" compact={compact} />
+                <Text style={styles.videoDuration}>{selectedVideo.duration} сек</Text>
               </View>
 
               {!!selectedVideo.caption && (
-                <Text style={[typography.h3, { marginTop: spacing.xs }]} numberOfLines={2}>
+                <Text style={styles.videoCaption} numberOfLines={2}>
                   {selectedVideo.caption}
                 </Text>
               )}
 
               <View style={styles.videoMeta}>
                 <View style={styles.metaInline}>
-                  <Ionicons name="person-outline" size={14} color={colors.textMuted} />
-                  <Text style={typography.caption}>{selectedVideo.authorName}</Text>
+                  <Ionicons name="person-outline" size={14} color={glassTokens.inkMuted} />
+                  <Text style={styles.metaInlineText}>{selectedVideo.authorName}</Text>
                 </View>
                 {location && (
                   <View style={styles.metaInline}>
-                    <Ionicons name="location-outline" size={14} color={colors.textMuted} />
-                    <Text style={typography.caption}>{formatDistance(distanceTo(selectedVideo))}</Text>
+                    <Ionicons name="location-outline" size={14} color={glassTokens.inkMuted} />
+                    <Text style={styles.metaInlineText}>{formatDistance(distanceTo(selectedVideo))}</Text>
                   </View>
                 )}
                 <View style={styles.metaInline}>
-                  <Ionicons name="time-outline" size={14} color={colors.textMuted} />
-                  <Text style={typography.caption}>{formatDate(selectedVideo.createdAt)}</Text>
+                  <Ionicons name="time-outline" size={14} color={glassTokens.inkMuted} />
+                  <Text style={styles.metaInlineText}>{formatDate(selectedVideo.createdAt)}</Text>
                 </View>
               </View>
 
@@ -686,7 +722,7 @@ export default function MapScreen() {
                   videoSheetRef.current?.close();
                   router.push({ pathname: '/video', params: { videoId: id } });
                 }}
-                style={{ marginTop: spacing.lg }}
+                style={{ marginTop: 16 }}
               />
             </>
           )}
@@ -701,8 +737,8 @@ export default function MapScreen() {
         backgroundStyle={styles.sheetBg}
         handleIndicatorStyle={styles.sheetHandle}
       >
-        <BottomSheetView style={styles.sheetContent}>
-          <Text style={[typography.h2, { marginBottom: spacing.lg }]}>Добавить на карту</Text>
+        <BottomSheetView style={[styles.sheetContent, { paddingBottom: sheetBottomPadding }]}>
+          <Text style={[styles.sheetTitle, { marginBottom: 14 }]}>Добавить на карту</Text>
 
           <Pressable
             style={({ pressed }) => [styles.menuRow, pressed && styles.menuRowPressed]}
@@ -711,31 +747,35 @@ export default function MapScreen() {
               router.push({ pathname: '/record', params: { mode: 'free' } });
             }}
           >
-            <View style={[styles.menuIcon, { backgroundColor: colors.infoSoft }]}>
-              <Ionicons name="videocam" size={22} color={colors.info} />
+            <View style={[styles.menuIcon, { backgroundColor: glassTokens.infoSoft }]}>
+              <Ionicons name="videocam" size={20} color={glassTokens.info} />
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={typography.h3}>Опубликовать видео</Text>
-              <Text style={typography.bodySecondary}>Снять в текущем месте (15–60 сек)</Text>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.menuTitle}>Опубликовать видео</Text>
+              <Text style={styles.menuDesc}>Снять в текущем месте (15–60 сек)</Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            <View style={styles.menuArrow}>
+              <Ionicons name="chevron-forward" size={14} color="#fff" />
+            </View>
           </Pressable>
 
           <Pressable
-            style={({ pressed }) => [styles.menuRow, { marginTop: spacing.md }, pressed && styles.menuRowPressed]}
+            style={({ pressed }) => [styles.menuRow, { marginTop: 10 }, pressed && styles.menuRowPressed]}
             onPress={() => {
               addMenuSheetRef.current?.close();
               setPickingPoint(true);
             }}
           >
-            <View style={[styles.menuIcon, { backgroundColor: colors.primarySoft }]}>
-              <Ionicons name="add-circle" size={22} color={colors.primary} />
+            <View style={[styles.menuIcon, { backgroundColor: glassTokens.accentSoft }]}>
+              <Ionicons name="add-circle" size={20} color={glassTokens.accent} />
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={typography.h3}>Создать задание</Text>
-              <Text style={typography.bodySecondary}>Заказать видео в точке на карте за монеты</Text>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.menuTitle}>Создать задание</Text>
+              <Text style={styles.menuDesc}>Заказать видео в точке на карте за монеты</Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            <View style={styles.menuArrow}>
+              <Ionicons name="chevron-forward" size={14} color="#fff" />
+            </View>
           </Pressable>
         </BottomSheetView>
       </BottomSheet>
@@ -745,7 +785,9 @@ export default function MapScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  loader: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
+  loaderRoot: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  loaderCard: { paddingHorizontal: 28, paddingVertical: 24, alignItems: 'center', gap: 12 },
+  loaderText: { fontSize: 14, color: glassTokens.inkSecondary },
 
   topBar: {
     position: 'absolute',
@@ -755,81 +797,160 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
+    paddingHorizontal: 16,
+    paddingTop: 8,
   },
-  topRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  chip: {
+  topBarCompact: { paddingHorizontal: 14 },
+  topRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  topRightCompact: { gap: 6 },
+
+  glassPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.82)',
+    backgroundImage: [
+      {
+        type: 'linear-gradient',
+        direction: '145deg',
+        colorStops: [
+          { color: 'rgba(255, 255, 255, 0.72)', positions: ['0%'] },
+          { color: 'rgba(255, 255, 255, 0.44)', positions: ['100%'] },
+        ],
+      },
+    ],
+    boxShadow: [
+      { offsetX: 0, offsetY: 1, blurRadius: 0, color: 'rgba(255, 255, 255, 0.90)', inset: true },
+      { offsetX: 0, offsetY: 8, blurRadius: 20, color: 'rgba(17, 19, 21, 0.12)' },
+    ],
+  },
+  glassPillCompact: { paddingHorizontal: 11, paddingVertical: 7.5 },
+  pillDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: glassTokens.accent },
+  pillText: { fontSize: 13, fontWeight: '600', color: glassTokens.ink },
+  pillTextCompact: { fontSize: 12 },
+
+  balancePill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: colors.surface,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.pill,
-    ...shadow,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.20)',
+    backgroundImage: [
+      {
+        type: 'linear-gradient',
+        direction: '145deg',
+        colorStops: [
+          { color: 'rgba(17, 19, 23, 0.84)', positions: ['0%'] },
+          { color: 'rgba(30, 34, 40, 0.72)', positions: ['100%'] },
+        ],
+      },
+    ],
+    boxShadow: [{ offsetX: 0, offsetY: 8, blurRadius: 20, color: 'rgba(15, 17, 20, 0.24)' }],
   },
-  chipText: { fontSize: 14, fontWeight: '600', color: colors.textSecondary },
+  balancePillCompact: { paddingHorizontal: 11, paddingVertical: 7.5 },
+  balanceText: { fontSize: 13.5, fontWeight: '700', color: '#FFFFFF', fontVariant: ['tabular-nums'] },
+  balanceTextCompact: { fontSize: 12.5 },
 
   hint: {
     position: 'absolute',
-    bottom: spacing.lg,
-    left: spacing.lg,
-    right: 84,
-    backgroundColor: 'rgba(27,29,33,0.85)',
-    paddingHorizontal: spacing.md,
-    paddingVertical: 10,
-    borderRadius: radius.md,
+    left: 14,
+    backgroundColor: 'rgba(17, 19, 23, 0.78)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.20)',
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 999,
+    boxShadow: [{ offsetX: 0, offsetY: 8, blurRadius: 20, color: 'rgba(15, 17, 20, 0.22)' }],
   },
   pickingBanner: {
     position: 'absolute',
-    bottom: spacing.lg,
-    left: spacing.lg,
-    right: 84,
-    backgroundColor: colors.neutralDark,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 10,
-    borderRadius: radius.md,
+    left: 14,
+    backgroundColor: 'rgba(17, 19, 23, 0.84)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.22)',
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 999,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    ...shadow,
+    gap: 10,
+    boxShadow: [{ offsetX: 0, offsetY: 8, blurRadius: 20, color: 'rgba(15, 17, 20, 0.24)' }],
   },
-  pickingCancel: { color: colors.primary, fontSize: 13, fontWeight: '700' },
-  hintText: { color: '#fff', fontSize: 13 },
+  pickingCancel: { color: glassTokens.accentBright, fontSize: 12.5, fontWeight: '700' },
+  hintText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '500' },
+
   fabGroup: {
     position: 'absolute',
-    right: spacing.lg,
-    bottom: spacing.lg,
+    right: 16,
     alignItems: 'center',
-    gap: spacing.md,
+    gap: 10,
   },
-  fab: {
+  fabGlass: {
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.82)',
     alignItems: 'center',
     justifyContent: 'center',
-    ...shadow,
+    backgroundImage: [
+      {
+        type: 'linear-gradient',
+        direction: '145deg',
+        colorStops: [
+          { color: 'rgba(255, 255, 255, 0.74)', positions: ['0%'] },
+          { color: 'rgba(255, 255, 255, 0.44)', positions: ['100%'] },
+        ],
+      },
+    ],
+    boxShadow: [
+      { offsetX: 0, offsetY: 1, blurRadius: 0, color: 'rgba(255, 255, 255, 0.90)', inset: true },
+      { offsetX: 0, offsetY: 8, blurRadius: 20, color: 'rgba(17, 19, 21, 0.14)' },
+    ],
   },
-  fabPrimary: {
+  fabGlassCompact: { width: 42, height: 42, borderRadius: 21 },
+  fabDark: {
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: colors.primary,
+    backgroundColor: glassTokens.ink,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.22)',
     alignItems: 'center',
     justifyContent: 'center',
-    ...shadow,
+    boxShadow: [{ offsetX: 0, offsetY: 10, blurRadius: 24, color: 'rgba(15, 17, 20, 0.30)' }],
   },
+  fabDarkCompact: { width: 46, height: 46, borderRadius: 23 },
+  fabPressed: { transform: [{ scale: 0.94 }], opacity: 0.88 },
 
-  sheetBg: { backgroundColor: colors.surface, borderRadius: radius.xl },
-  sheetHandle: { backgroundColor: colors.border, width: 40 },
-  sheetContent: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xxl },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
+  sheetBg: {
+    backgroundColor: 'rgba(244, 241, 236, 0.90)',
+    borderRadius: 28,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.88)',
+    boxShadow: [{ offsetX: 0, offsetY: -8, blurRadius: 32, color: 'rgba(15, 17, 20, 0.14)' }],
+  },
+  sheetHandle: { backgroundColor: 'rgba(17, 19, 21, 0.20)', width: 38, height: 4 },
+  sheetContent: {
+    width: '100%',
+    maxWidth: 600,
+    alignSelf: 'center',
+    paddingHorizontal: 20,
+  },
+  sheetTitle: { fontSize: 20, fontWeight: '700', letterSpacing: -0.4, color: glassTokens.ink },
+  sheetSubtitle: { fontSize: 13.5, color: glassTokens.inkSecondary, marginTop: 4, marginBottom: 16 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
+  metaText: { fontSize: 13.5, color: glassTokens.inkSecondary },
 
-  thumbWrap: { borderRadius: radius.md, overflow: 'hidden', position: 'relative' },
-  videoThumb: { width: '100%', height: 180, borderRadius: radius.md, backgroundColor: colors.surfaceMuted },
+  thumbWrap: { borderRadius: 18, overflow: 'hidden', position: 'relative' },
+  videoThumb: { width: '100%', height: 180, borderRadius: 18, backgroundColor: 'rgba(17, 19, 21, 0.08)' },
   playOverlay: {
     position: 'absolute',
     top: '50%',
@@ -839,44 +960,73 @@ const styles = StyleSheet.create({
     marginTop: -26,
     marginLeft: -26,
     borderRadius: 26,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(17, 19, 23, 0.62)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  freeLabel: { fontSize: 13, fontWeight: '600', color: colors.info },
-  videoMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginTop: spacing.sm },
+  videoHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 },
+  videoDuration: { fontSize: 12, fontWeight: '600', color: glassTokens.inkSecondary },
+  videoCaption: { fontSize: 16, fontWeight: '700', letterSpacing: -0.2, color: glassTokens.ink, marginTop: 8 },
+  videoMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 },
   metaInline: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  metaInlineText: { fontSize: 12, color: glassTokens.inkMuted },
 
   menuRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
-    backgroundColor: colors.surfaceMuted,
-    padding: spacing.md,
-    borderRadius: radius.lg,
+    gap: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.54)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.78)',
+    padding: 14,
+    borderRadius: 20,
   },
-  menuRowPressed: { opacity: 0.8 },
+  menuRowPressed: { transform: [{ scale: 0.985 }], opacity: 0.88 },
   menuIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuTitle: { fontSize: 15.5, fontWeight: '600', color: glassTokens.ink },
+  menuDesc: { fontSize: 12.5, color: glassTokens.inkSecondary },
+  menuArrow: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: glassTokens.ink,
     alignItems: 'center',
     justifyContent: 'center',
   },
 
-  fieldLabel: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginBottom: spacing.sm },
-  radiusRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.xl },
+  fieldLabel: { fontSize: 11.5, fontWeight: '600', color: glassTokens.inkSecondary, marginBottom: 8 },
+  radiusRow: { flexDirection: 'row', gap: 8, marginBottom: 16 },
   radiusChip: {
     flex: 1,
-    paddingVertical: 10,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceMuted,
-    alignItems: 'center',
+    paddingVertical: 9,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.50)',
     borderWidth: 1,
-    borderColor: 'transparent',
+    borderColor: 'rgba(255, 255, 255, 0.76)',
+    alignItems: 'center',
   },
-  radiusChipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
-  radiusText: { fontSize: 14, fontWeight: '600', color: colors.textSecondary },
-  radiusTextActive: { color: colors.primary },
-  summary: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 },
+  radiusChipActive: { backgroundColor: glassTokens.ink, borderColor: glassTokens.ink },
+  radiusText: { fontSize: 13, fontWeight: '600', color: glassTokens.inkSecondary },
+  radiusTextActive: { color: '#FFFFFF' },
+
+  summaryBox: {
+    backgroundColor: 'rgba(255, 255, 255, 0.48)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.75)',
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+  },
+  summaryRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 },
+  summaryBorder: { borderTopWidth: 1, borderTopColor: glassTokens.hairline },
+  summaryLabel: { fontSize: 13, color: glassTokens.inkSecondary },
+  summaryValue: { fontSize: 13.5, fontWeight: '600', color: glassTokens.ink, fontVariant: ['tabular-nums'] },
 });
