@@ -1,4 +1,4 @@
-﻿import { Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import { colors } from '../../constants/theme';
 
@@ -39,7 +39,6 @@ export default function TabsLayout() {
       {/* Скрытые экраны */}
       {/* ЧС — не входит в MVP */}
       <Tabs.Screen name="emergency" options={{ href: null }} />
-      <Tabs.Screen name="explore" options={{ href: null }} />
     </Tabs>
   );
 }

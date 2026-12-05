@@ -18,14 +18,11 @@ export default function VideoScreen() {
   const { videoId } = useLocalSearchParams<{ videoId: string }>();
   const { user } = useAuth();
   const [video, setVideo] = useState<VideoPost | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(videoId));
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!videoId) {
-      setLoading(false);
-      return;
-    }
+    if (!videoId) return;
     return onSnapshot(
       doc(db, 'videos', videoId),
       (snap) => {

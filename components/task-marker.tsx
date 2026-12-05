@@ -23,12 +23,17 @@ type Props = {
 export function TaskMarker({ coordinate, variant, selected, onPress }: Props) {
   // На Android кастомный маркер нужно перерисовать один раз, потом отключить
   // tracksViewChanges — иначе карта тормозит.
+  const trackKey = `${variant}-${selected ? 1 : 0}`;
+  const [prevKey, setPrevKey] = useState(trackKey);
   const [track, setTrack] = useState(true);
-  useEffect(() => {
+  if (prevKey !== trackKey) {
+    setPrevKey(trackKey);
     setTrack(true);
+  }
+  useEffect(() => {
     const t = setTimeout(() => setTrack(false), 400);
     return () => clearTimeout(t);
-  }, [variant, selected]);
+  }, [trackKey]);
 
   const v = variants[variant];
 

@@ -1,0 +1,144 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    match /users/{uid} {
+      // Чтение нужно всем авторизованным (в т.ч. заказчику при выплате исполнителю)
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.data.balance == 500
+        && request.resource.data.email is string;
+      // В продакшене на тарифе Blaze взаиморасчёты лучше вынести в Cloud Functions
+      allow update: if isSignedIn() && (
+        (
+          request.auth.uid == uid
+          && request.resource.data.balance is number
+          && request.resource.data.balance >= 0
+          && request.resource.data.email == resource.data.email
+        ) || (
+          request.auth.uid != uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance'])
+          && request.resource.data.balance is number
+          && request.resource.data.balance > resource.data.balance
+        )
+      );
+      allow delete: if false;
+    }
+
+    match /tasks/{taskId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.status == 'active'
+        && request.resource.data.executorId == null
+        && request.resource.data.price is number
+        && request.resource.data.price >= 10
+        && request.resource.data.radius is number
+        && request.resource.data.radius > 0;
+      allow update: if isSignedIn()
+        && request.resource.data.authorId == resource.data.authorId
+        && request.resource.data.price == resource.data.price
+        && (
+          // Автор отменяет активное задание
+          (
+            resource.data.authorId == request.auth.uid
+            && resource.data.status == 'active'
+            && request.resource.data.status == 'cancelled'
+          )
+          // Исполнитель берёт активное задание
+          || (
+            resource.data.authorId != request.auth.uid
+            && resource.data.status == 'active'
+            && request.resource.data.status == 'in_progress'
+            && request.resource.data.executorId == request.auth.uid
+          )
+          // Исполнитель отказывается от взятого задания
+          || (
+            resource.data.executorId == request.auth.uid
+            && resource.data.status == 'in_progress'
+            && request.resource.data.status == 'active'
+            && request.resource.data.executorId == null
+          )
+          // Исполнитель отправляет видео на проверку
+          || (
+            resource.data.executorId == request.auth.uid
+            && resource.data.status == 'in_progress'
+            && request.resource.data.status == 'review'
+            && request.resource.data.executorId == request.auth.uid
+            && request.resource.data.submissionId is string
+          )
+          // Автор принимает видео
+          || (
+            resource.data.authorId == request.auth.uid
+            && resource.data.status == 'review'
+            && request.resource.data.status == 'completed'
+          )
+          // Автор отклоняет видео
+          || (
+            resource.data.authorId == request.auth.uid
+            && resource.data.status == 'review'
+            && request.resource.data.status == 'active'
+            && request.resource.data.executorId == null
+            && request.resource.data.submissionId == null
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /submissions/{subId} {
+      allow read: if isSignedIn()
+        && (resource.data.authorId == request.auth.uid || resource.data.executorId == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.executorId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.videoUrl is string;
+      allow update: if isSignedIn()
+        && resource.data.authorId == request.auth.uid
+        && resource.data.status == 'pending'
+        && request.resource.data.status in ['accepted', 'rejected'];
+      allow delete: if false;
+    }
+
+    match /notifications/{notifId} {
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && request.resource.data.read == false
+        && request.resource.data.type in ['video_submitted', 'video_accepted', 'video_rejected'];
+      allow update: if isSignedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read == true;
+      allow delete: if false;
+    }
+
+    match /transactions/{txId} {
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && (
+        (
+          request.resource.data.userId == request.auth.uid
+          && request.resource.data.type in ['freeze', 'refund']
+        ) || (
+          request.resource.data.type == 'payout'
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0
+        )
+      );
+      allow update, delete: if false;
+    }
+
+    match /videos/{videoId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.videoUrl is string
+        && request.resource.data.latitude is number
+        && request.resource.data.longitude is number;
+      allow update: if false;
+      allow delete: if isSignedIn() && resource.data.authorId == request.auth.uid;
+    }
+  }
+}

@@ -48,16 +48,16 @@ export default function RecordScreen() {
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const secondsRef = useRef(0);
 
+  const stopTimer = () => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = null;
+  };
+
   useEffect(() => {
     if (!isFree && taskId) getTask(taskId).then(setTask);
   }, [isFree, taskId]);
 
   useEffect(() => () => stopTimer(), []);
-
-  const stopTimer = () => {
-    if (timerRef.current) clearInterval(timerRef.current);
-    timerRef.current = null;
-  };
 
   // ---- Запись ----
 
@@ -112,6 +112,7 @@ export default function RecordScreen() {
         setPhase('camera');
         return;
       }
+      setSeconds(secondsRef.current);
       setVideoUri(result.uri);
       setPhase('preview');
     } catch (e: any) {
@@ -240,7 +241,7 @@ export default function RecordScreen() {
         onCaptionChange={setCaption}
         uploading={phase === 'uploading'}
         progress={progress}
-        seconds={secondsRef.current}
+        seconds={seconds}
         onRetake={retake}
         onSend={send}
         onClose={close}

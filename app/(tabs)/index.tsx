@@ -113,21 +113,6 @@ export default function MapScreen() {
 
   const distanceTo = (p: LatLng) => (location ? distanceInMeters(location, p) : undefined);
 
-  // Переход из профиля: /(tabs)?focus=<taskId> — показываем задание на карте
-  const { focus } = useLocalSearchParams<{ focus?: string }>();
-  useEffect(() => {
-    if (!focus) return;
-    const t = tasks.find((x) => x.id === focus);
-    if (!t) return;
-    openTask(t);
-    mapRef.current?.animateToRegion(
-      { latitude: t.latitude, longitude: t.longitude, latitudeDelta: 0.008, longitudeDelta: 0.008 },
-      400
-    );
-    router.setParams({ focus: undefined });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focus, tasks]);
-
   // ---- Действия ----
 
   const closeAllSheets = () => {
@@ -145,6 +130,24 @@ export default function MapScreen() {
     setSelectedId(t.id);
     infoSheetRef.current?.snapToIndex(0);
   };
+
+  // Переход из профиля: /(tabs)?focus=<taskId> — показываем задание на карте
+  const { focus } = useLocalSearchParams<{ focus?: string }>();
+  useEffect(() => {
+    if (!focus) return;
+    const t = tasks.find((x) => x.id === focus);
+    if (!t) return;
+    const timer = setTimeout(() => {
+      openTask(t);
+      mapRef.current?.animateToRegion(
+        { latitude: t.latitude, longitude: t.longitude, latitudeDelta: 0.008, longitudeDelta: 0.008 },
+        400
+      );
+      router.setParams({ focus: undefined });
+    }, 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus, tasks]);
 
   const openVideo = (v: VideoPost) => {
     closeAllSheets();
@@ -321,35 +324,6 @@ export default function MapScreen() {
     mapRef.current?.animateToRegion({ ...location, latitudeDelta: 0.01, longitudeDelta: 0.01 }, 400);
   };
 
-  type Action = { title: string; onPress: () => void; variant?: 'primary' | 'danger' | 'ghost' };
-
-  // Кнопки в карточке задания зависят от того, чьё оно и в каком статусе
-  const taskActions = (t: Task): Action[] => {
-    const openReview = () => {
-      infoSheetRef.current?.close();
-      router.push({ pathname: '/review', params: { taskId: t.id } });
-    };
-    if (t.authorId === uid) {
-      if (t.status === 'active') {
-        return [{ title: 'Отменить задание', onPress: () => handleCancelTask(t), variant: 'danger' }];
-      }
-      if (t.status === 'review') return [{ title: 'Проверить видео', onPress: openReview }];
-      if (t.status === 'completed') return [{ title: 'Посмотреть видео', onPress: openReview }];
-      return [];
-    }
-    if (t.executorId === uid && (t.status === 'review' || t.status === 'completed')) {
-      return [{ title: 'Моё видео', onPress: openReview, variant: 'ghost' }];
-    }
-    if (t.status === 'active') return [{ title: 'Взять задание', onPress: () => handleTakeTask(t) }];
-    if (t.status === 'in_progress' && t.executorId === uid) {
-      return [
-        { title: 'Снять видео', onPress: () => handleContinueTask(t) },
-        { title: 'Отказаться', onPress: () => handleAbandonTask(t), variant: 'ghost' },
-      ];
-    }
-    return [];
-  };
-
   if (!locationReady) {
     return (
       <View style={styles.loader}>
@@ -360,7 +334,6 @@ export default function MapScreen() {
   }
 
   const start = location ?? DEFAULT_LOCATION;
-  const actions = selectedTask ? taskActions(selectedTask) : [];
 
   return (
     <View style={styles.container}>
@@ -500,17 +473,65 @@ export default function MapScreen() {
                   </Text>
                 </View>
               )}
-              {actions.map((a, i) => (
+              {selectedTask.authorId === uid ? (
+                <>
+                  {selectedTask.status === 'active' && (
+                    <Button
+                      title="Отменить задание"
+                      variant="danger"
+                      onPress={() => handleCancelTask(selectedTask)}
+                      loading={busy}
+                      style={{ marginTop: spacing.lg }}
+                    />
+                  )}
+                  {(selectedTask.status === 'review' || selectedTask.status === 'completed') && (
+                    <Button
+                      title={selectedTask.status === 'review' ? 'Проверить видео' : 'Посмотреть видео'}
+                      onPress={() => {
+                        const id = selectedTask.id;
+                        infoSheetRef.current?.close();
+                        router.push({ pathname: '/review', params: { taskId: id } });
+                      }}
+                      style={{ marginTop: spacing.lg }}
+                    />
+                  )}
+                </>
+              ) : selectedTask.executorId === uid &&
+                (selectedTask.status === 'review' || selectedTask.status === 'completed') ? (
                 <Button
-                  key={a.title}
-                  title={a.title}
-                  variant={a.variant ?? 'primary'}
-                  onPress={a.onPress}
-                  loading={busy && i === 0}
-                  disabled={busy}
-                  style={{ marginTop: i === 0 ? spacing.lg : spacing.sm }}
+                  title="Моё видео"
+                  variant="ghost"
+                  onPress={() => {
+                    const id = selectedTask.id;
+                    infoSheetRef.current?.close();
+                    router.push({ pathname: '/review', params: { taskId: id } });
+                  }}
+                  style={{ marginTop: spacing.lg }}
                 />
-              ))}
+              ) : selectedTask.status === 'active' ? (
+                <Button
+                  title="Взять задание"
+                  onPress={() => handleTakeTask(selectedTask)}
+                  loading={busy}
+                  style={{ marginTop: spacing.lg }}
+                />
+              ) : selectedTask.status === 'in_progress' && selectedTask.executorId === uid ? (
+                <>
+                  <Button
+                    title="Снять видео"
+                    onPress={() => handleContinueTask(selectedTask)}
+                    loading={busy}
+                    style={{ marginTop: spacing.lg }}
+                  />
+                  <Button
+                    title="Отказаться"
+                    variant="ghost"
+                    onPress={() => handleAbandonTask(selectedTask)}
+                    disabled={busy}
+                    style={{ marginTop: spacing.sm }}
+                  />
+                </>
+              ) : null}
             </>
           )}
         </BottomSheetView>

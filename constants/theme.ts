@@ -70,29 +70,3 @@ export const shadow = Platform.select({
   },
   default: { elevation: 3 },
 });
-
-// ---- Ниже — совместимость со старыми шаблонными компонентами Expo (будут удалены) ----
-
-export const Colors = {
-  light: {
-    text: colors.text,
-    background: colors.surface,
-    tint: colors.primary,
-    icon: colors.textSecondary,
-    tabIconDefault: colors.textMuted,
-    tabIconSelected: colors.primary,
-  },
-  dark: {
-    text: '#ECEDEE',
-    background: '#151718',
-    tint: '#fff',
-    icon: '#9BA1A6',
-    tabIconDefault: '#9BA1A6',
-    tabIconSelected: '#fff',
-  },
-};
-
-export const Fonts = Platform.select({
-  ios: { sans: 'system-ui', serif: 'ui-serif', rounded: 'ui-rounded', mono: 'ui-monospace' },
-  default: { sans: 'normal', serif: 'serif', rounded: 'normal', mono: 'monospace' },
-});

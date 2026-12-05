@@ -1,10 +1,10 @@
 // firebase.js — единая точка инициализации Firebase для всего приложения.
-// Импортируйте { auth, db, storage } отсюда, НЕ вызывайте initializeApp в других файлах.
+// Импортируйте { auth, db } отсюда, НЕ вызывайте initializeApp в других файлах.
+// Видео хранятся в Cloudinary (см. services/cloudinary.ts).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import { getAuth, getReactNativePersistence, initializeAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
-import { getStorage } from 'firebase/storage';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyDmE4EKQUxnAbR9g9WPJdWfNmYAClGOTaI',
@@ -32,6 +32,5 @@ try {
 }
 
 const db = getFirestore(app);
-const storage = getStorage(app);
 
-export { app, auth, db, storage };
+export { app, auth, db };
