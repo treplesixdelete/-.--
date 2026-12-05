@@ -3,28 +3,33 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, shadow, spacing } from '../constants/theme';
 import { useNotifications } from '../hooks/use-notifications';
+import { glassTokens } from './ui/glass';
 
 type Props = {
-  variant?: 'pill' | 'plain';
+  variant?: 'pill' | 'plain' | 'glass';
 };
 
 export function BellButton({ variant = 'plain' }: Props) {
   const { unreadCount } = useNotifications();
   const isPill = variant === 'pill';
+  const isGlass = variant === 'glass';
 
   return (
     <Pressable
       onPress={() => router.push('/notifications')}
       hitSlop={8}
-      style={isPill ? styles.pill : styles.plain}
+      style={({ pressed }) => [
+        isGlass ? styles.glass : isPill ? styles.pill : styles.plain,
+        isGlass && pressed && styles.glassPressed,
+      ]}
     >
       <Ionicons
         name="notifications-outline"
-        size={isPill ? 18 : 22}
-        color={isPill ? colors.text : colors.textSecondary}
+        size={isGlass ? 20 : isPill ? 18 : 22}
+        color={isGlass ? glassTokens.ink : isPill ? colors.text : colors.textSecondary}
       />
       {unreadCount > 0 && (
-        <View style={[styles.badge, !isPill && styles.badgePlain]}>
+        <View style={[styles.badge, variant === 'plain' && styles.badgePlain, isGlass && styles.badgeGlass]}>
           <Text style={styles.badgeText}>{unreadCount > 9 ? '9+' : String(unreadCount)}</Text>
         </View>
       )}
@@ -45,6 +50,33 @@ const styles = StyleSheet.create({
   plain: {
     padding: spacing.sm,
   },
+  glass: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.80)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundImage: [
+      {
+        type: 'linear-gradient',
+        direction: '145deg',
+        colorStops: [
+          { color: 'rgba(255, 255, 255, 0.72)', positions: ['0%'] },
+          { color: 'rgba(255, 255, 255, 0.42)', positions: ['100%'] },
+        ],
+      },
+    ],
+    boxShadow: [
+      { offsetX: 0, offsetY: 1, blurRadius: 0, color: 'rgba(255, 255, 255, 0.85)', inset: true },
+      { offsetX: 0, offsetY: 6, blurRadius: 16, color: 'rgba(17, 19, 21, 0.06)' },
+    ],
+  },
+  glassPressed: {
+    transform: [{ scale: 0.94 }],
+    opacity: 0.85,
+  },
   badge: {
     position: 'absolute',
     top: -2,
@@ -60,6 +92,13 @@ const styles = StyleSheet.create({
   badgePlain: {
     top: 2,
     right: 2,
+  },
+  badgeGlass: {
+    backgroundColor: glassTokens.accent,
+    borderWidth: 1.5,
+    borderColor: '#EDE9E4',
+    top: -2,
+    right: -2,
   },
   badgeText: {
     color: '#fff',
