@@ -22,6 +22,7 @@ export type Task = {
   longitude: number;
   authorId: string;
   executorId?: string | null;
+  submissionId?: string | null;
   status: TaskStatus;
   createdAt?: unknown;
 };
@@ -199,6 +200,102 @@ export async function submitVideo(uid: string, taskId: string, input: Submission
       type: 'video_submitted',
       taskId,
       text: `Исполнитель загрузил видео по заданию «${task.title}»`,
+      read: false,
+      createdAt: serverTimestamp(),
+    });
+  });
+}
+
+// ---------------- Проверка видео заказчиком ----------------
+
+export type SubmissionStatus = 'pending' | 'accepted' | 'rejected';
+
+export type Submission = SubmissionInput & {
+  id: string;
+  taskId: string;
+  executorId: string;
+  authorId: string;
+  status: SubmissionStatus;
+  rejectReason?: string;
+  createdAt?: { toDate: () => Date } | null;
+};
+
+export async function getSubmission(id: string): Promise<Submission | null> {
+  const snap = await getDoc(doc(db, 'submissions', id));
+  return snap.exists() ? ({ id: snap.id, ...snap.data() } as Submission) : null;
+}
+
+/**
+ * Заказчик принимает видео. Атомарно:
+ * submission → accepted, задание → completed, исполнителю начисляются монеты,
+ * запись в истории операций и уведомление исполнителю.
+ */
+export async function acceptSubmission(uid: string, taskId: string) {
+  const taskRef = doc(db, 'tasks', taskId);
+  const txRef = doc(collection(db, 'transactions'));
+  const notificationRef = doc(collection(db, 'notifications'));
+
+  await runTransaction(db, async (tx) => {
+    const taskSnap = await tx.get(taskRef);
+    if (!taskSnap.exists()) throw new Error('Задание не найдено');
+    const task = taskSnap.data() as Task & { submissionId?: string };
+    if (task.authorId !== uid) throw new Error('Принять видео может только заказчик');
+    if (task.status !== 'review' || !task.submissionId || !task.executorId) {
+      throw new Error('Видео уже проверено');
+    }
+
+    const submissionRef = doc(db, 'submissions', task.submissionId);
+    const executorRef = doc(db, 'users', task.executorId);
+    const executorSnap = await tx.get(executorRef);
+    const executorBalance: number = executorSnap.data()?.balance ?? 0;
+
+    tx.update(submissionRef, { status: 'accepted', reviewedAt: serverTimestamp() });
+    tx.update(taskRef, { status: 'completed', completedAt: serverTimestamp() });
+    tx.update(executorRef, { balance: executorBalance + task.price });
+    tx.set(txRef, {
+      userId: task.executorId,
+      taskId,
+      type: 'payout',
+      amount: task.price,
+      createdAt: serverTimestamp(),
+    });
+    tx.set(notificationRef, {
+      userId: task.executorId,
+      type: 'video_accepted',
+      taskId,
+      text: `Видео по заданию «${task.title}» принято. Начислено ${task.price} монет`,
+      read: false,
+      createdAt: serverTimestamp(),
+    });
+  });
+}
+
+/**
+ * Заказчик отклоняет видео: задание снова становится активным (монеты остаются замороженными),
+ * исполнитель получает уведомление с причиной.
+ */
+export async function rejectSubmission(uid: string, taskId: string, reason: string) {
+  const taskRef = doc(db, 'tasks', taskId);
+  const notificationRef = doc(collection(db, 'notifications'));
+
+  await runTransaction(db, async (tx) => {
+    const taskSnap = await tx.get(taskRef);
+    if (!taskSnap.exists()) throw new Error('Задание не найдено');
+    const task = taskSnap.data() as Task & { submissionId?: string };
+    if (task.authorId !== uid) throw new Error('Отклонить видео может только заказчик');
+    if (task.status !== 'review' || !task.submissionId) throw new Error('Видео уже проверено');
+
+    tx.update(doc(db, 'submissions', task.submissionId), {
+      status: 'rejected',
+      rejectReason: reason,
+      reviewedAt: serverTimestamp(),
+    });
+    tx.update(taskRef, { status: 'active', executorId: null, submissionId: null, takenAt: null });
+    tx.set(notificationRef, {
+      userId: task.executorId,
+      type: 'video_rejected',
+      taskId,
+      text: `Видео по заданию «${task.title}» отклонено: ${reason}`,
       read: false,
       createdAt: serverTimestamp(),
     });

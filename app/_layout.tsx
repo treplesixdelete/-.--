@@ -32,6 +32,7 @@ function RootNavigator() {
       <Stack.Protected guard={loggedIn}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="record" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
+        <Stack.Screen name="review" />
       </Stack.Protected>
     </Stack>
   );

@@ -259,10 +259,20 @@ export default function MapScreen() {
 
   // Кнопки в карточке задания зависят от того, чьё оно и в каком статусе
   const taskActions = (t: Task): Action[] => {
+    const openReview = () => {
+      infoSheetRef.current?.close();
+      router.push({ pathname: '/review', params: { taskId: t.id } });
+    };
     if (t.authorId === uid) {
-      return t.status === 'active'
-        ? [{ title: 'Отменить задание', onPress: () => handleCancelTask(t), variant: 'danger' }]
-        : [];
+      if (t.status === 'active') {
+        return [{ title: 'Отменить задание', onPress: () => handleCancelTask(t), variant: 'danger' }];
+      }
+      if (t.status === 'review') return [{ title: 'Проверить видео', onPress: openReview }];
+      if (t.status === 'completed') return [{ title: 'Посмотреть видео', onPress: openReview }];
+      return [];
+    }
+    if (t.executorId === uid && (t.status === 'review' || t.status === 'completed')) {
+      return [{ title: 'Моё видео', onPress: openReview, variant: 'ghost' }];
     }
     if (t.status === 'active') return [{ title: 'Взять задание', onPress: () => handleTakeTask(t) }];
     if (t.status === 'in_progress' && t.executorId === uid) {
